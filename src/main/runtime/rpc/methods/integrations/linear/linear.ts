@@ -1,6 +1,7 @@
 import { rememberClientWrite } from '../../client-writes/client-write-answers'
 import { defineMethod } from '../../../core'
 import { assertIntegrationCredentialCaller } from '../../../callers/integration-credential-caller'
+import { assertClaudeLinearWriter } from './claude-linear-writer'
 import { LINEAR_PROJECT_CREATE_METHOD } from './linear-project-create'
 import { LINEAR_ISSUE_LIST_METHOD, LINEAR_MCP_ISSUE_LIST_METHOD } from './linear-issue-list-method'
 import {
@@ -35,7 +36,9 @@ export const LINEAR_METHODS = [
     params: Connect,
     handler: async (params, context) => {
       assertIntegrationCredentialCaller(context, LINEAR_ACCESS_CHANGE_REFUSAL)
-      return context.runtime.linearConnect(params.apiKey.trim())
+      return 'viaClaude' in params
+        ? context.runtime.linearConnectViaClaude()
+        : context.runtime.linearConnect(params.apiKey.trim())
     }
   }),
   defineMethod({
@@ -97,8 +100,9 @@ export const LINEAR_METHODS = [
     share: 'not-shared',
     callers: { phone: 'default-scope-host', teammate: 'refused' },
     params: CreateIssue,
-    handler: (params, context) =>
-      rememberClientWrite('linear.createIssue', params.clientWriteId, context, () =>
+    handler: async (params, context) => {
+      await assertClaudeLinearWriter(context)
+      return rememberClientWrite('linear.createIssue', params.clientWriteId, context, () =>
         context.runtime.linearCreateIssue(
           params.teamId.trim(),
           params.title.trim(),
@@ -114,6 +118,7 @@ export const LINEAR_METHODS = [
           }
         )
       )
+    }
   }),
   defineMethod({
     name: 'linear.getIssue',
@@ -130,8 +135,10 @@ export const LINEAR_METHODS = [
     share: 'not-shared',
     callers: { phone: 'default-scope-host', teammate: 'refused' },
     params: IssueUpdate,
-    handler: async (params, { runtime }) =>
-      runtime.linearUpdateIssue(params.id.trim(), params.updates, params.workspaceId)
+    handler: async (params, context) => {
+      await assertClaudeLinearWriter(context)
+      return context.runtime.linearUpdateIssue(params.id.trim(), params.updates, params.workspaceId)
+    }
   }),
   defineMethod({
     name: 'linear.addIssueComment',
@@ -139,8 +146,14 @@ export const LINEAR_METHODS = [
     share: 'not-shared',
     callers: { phone: 'default-scope-host', teammate: 'refused' },
     params: IssueComment,
-    handler: async (params, { runtime }) =>
-      runtime.linearAddIssueComment(params.issueId.trim(), params.body.trim(), params.workspaceId)
+    handler: async (params, context) => {
+      await assertClaudeLinearWriter(context)
+      return context.runtime.linearAddIssueComment(
+        params.issueId.trim(),
+        params.body.trim(),
+        params.workspaceId
+      )
+    }
   }),
   defineMethod({
     name: 'linear.issueComments',

@@ -9,6 +9,9 @@ import { callRuntimeRpc } from '../rpc/calls/runtime-rpc-call'
 import { getLinearRuntimeTarget } from './runtime-linear-client'
 import type { RowLessSource as RuntimeLinearSettings } from '../hosts/selection/default-creation-host'
 
+// Through Claude Code a host reads before a write, and again when no answer comes.
+const WRITE_TIMEOUT_MS = 75_000
+
 export async function linearCreateIssue(
   settings: RuntimeLinearSettings,
   args: {
@@ -27,7 +30,7 @@ export async function linearCreateIssue(
   const target = getLinearRuntimeTarget(settings)
   return target.kind === 'environment'
     ? callRuntimeRpc(target, 'linear.createIssue', args, {
-        timeoutMs: 30_000
+        timeoutMs: WRITE_TIMEOUT_MS
       })
     : window.api.linear.createIssue(args)
 }
@@ -74,7 +77,7 @@ export async function linearUpdateIssue(
         target,
         'linear.updateIssue',
         { id, updates, workspaceId: workspaceId ?? undefined },
-        { timeoutMs: 30_000 }
+        { timeoutMs: WRITE_TIMEOUT_MS }
       )
     : window.api.linear.updateIssue({ id, updates, workspaceId: workspaceId ?? undefined })
 }
@@ -91,7 +94,7 @@ export async function linearAddIssueComment(
         target,
         'linear.addIssueComment',
         { issueId, body, workspaceId: workspaceId ?? undefined },
-        { timeoutMs: 30_000 }
+        { timeoutMs: WRITE_TIMEOUT_MS }
       )
     : window.api.linear.addIssueComment({ issueId, body, workspaceId: workspaceId ?? undefined })
 }

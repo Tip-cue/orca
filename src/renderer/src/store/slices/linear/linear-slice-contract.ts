@@ -65,7 +65,7 @@ export type LinearSlice = {
 
   checkLinearConnection: (force?: boolean) => Promise<void>
   connectLinear: (
-    apiKey: string
+    access: string | { viaClaude: true }
   ) => Promise<{ ok: true; viewer: LinearViewer } | { ok: false; error: string }>
   testLinearConnection: (
     workspaceId?: string | null

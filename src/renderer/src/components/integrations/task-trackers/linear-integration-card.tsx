@@ -24,6 +24,7 @@ import {
 } from '../presentation/integration-card-shell'
 import { useIntegrationSubordinateRowClass } from '../presentation/integration-card-presentation'
 import { LinearAgentSkillInstallCta } from '../../skills/setup/linear-agent-skill-install-cta'
+import { ClaudeLinearConnect } from '../../task-page/linear/ClaudeConnection'
 import { RecheckButton } from '../source-control/cli-source-control-integration-cards'
 import { errorMessage } from '../../../../../shared/errors/error-message'
 import type { LinearConnectionStatus } from '../../../../../shared/linear/workspace-types'
@@ -212,6 +213,9 @@ function LinearIntegrationCardView({
                     <p className="wrap-anywhere text-xs text-muted-foreground">
                       {workspace.displayName}
                       {workspace.email ? ` · ${workspace.email}` : ''}
+                      {workspace.viaClaude
+                        ? ` · ${t('taskProviders.linear.claudeLabel', 'Through Claude Code')}`
+                        : ''}
                     </p>
                   </div>
                   <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-3">
@@ -271,14 +275,18 @@ function LinearIntegrationCardView({
           </SettingsGroupScrollRows>
         </div>
       ) : !checking ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={connection.rechecking}
-          onClick={connection.recheck}
-        >
-          {t('auto.components.settings.task.tracker.integration.cards.c90f2ef419', 'Re-check')}
-        </Button>
+        <>
+          {/* The connect action writes to the default host only. */}
+          {hostKey === 'default' ? <ClaudeLinearConnect className="mt-0 items-start" /> : null}
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={connection.rechecking}
+            onClick={connection.recheck}
+          >
+            {t('auto.components.settings.task.tracker.integration.cards.c90f2ef419', 'Re-check')}
+          </Button>
+        </>
       ) : null}
       <LinearAgentSkillInstallCta />
     </IntegrationCardDetails>

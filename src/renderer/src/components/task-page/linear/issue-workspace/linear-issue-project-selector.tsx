@@ -1,4 +1,5 @@
 import { getLinearSourceScope } from '@/store/slices/linear/linear-slice-scope'
+import { refreshClaudeLinearIssue } from '@/lib/work-items/linear/linear-issue-write'
 import { confirmLinearIssueWrite } from '@/store/slices/linear/linear-issue-write-publication'
 import {
   taskProviderErrorMessage,
@@ -119,9 +120,12 @@ export function LinearIssueProjectSelector({
         )
       } finally {
         setSavingProjectId(null)
+        if (issue.viaClaude) {
+          refreshClaudeLinearIssue(issue, scope)
+        }
       }
     },
-    [announce, issue.id, issue.workspaceId, patchLinearIssue, providerSettings]
+    [announce, issue, patchLinearIssue, providerSettings]
   )
 
   return (

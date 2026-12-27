@@ -1,11 +1,13 @@
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
+import { connect } from '../../linear/accounts/linear-account-client'
 import {
-  connect,
+  connectViaClaude,
   disconnect,
   getStatus,
   selectWorkspace,
   testConnection
-} from '../../linear/accounts/linear-account-client'
+} from '../../linear/claude-mcp/linear-connection'
+import type { LinearConnectArgs } from '#shared/linear/workspace-types'
 import { _resetPreflightCache } from '../../preflight/agent-detection'
 import { normalizeWorkspaceId, normalizeWorkspaceSelection } from './ipc-args'
 import { registerLinearIssueHandlers } from './issue-handlers'
@@ -14,7 +16,10 @@ import { registerLinearCustomViewHandlers } from './custom-view-handlers'
 import { registerLinearTeamHandlers } from './team-handlers'
 
 export function registerLinearHandlers(ipc: IpcHandleRegistrar): void {
-  ipc.handle('linear:connect', async (_event, args: { apiKey: string }) => {
+  ipc.handle('linear:connect', async (_event, args: LinearConnectArgs) => {
+    if (args && 'viaClaude' in args) {
+      return connectViaClaude()
+    }
     if (typeof args?.apiKey !== 'string' || !args.apiKey.trim()) {
       return { ok: false, error: 'Invalid API key' }
     }

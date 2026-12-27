@@ -221,42 +221,47 @@ export function LinearIssueSubIssues({
         </div>
       ) : null}
 
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            className="flex h-9 items-center gap-2 rounded-md px-1 text-sm font-medium text-muted-foreground transition hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-          >
-            <Plus className="size-4" />
-            <span>{t('auto.components.LinearIssueWorkspace.8c55d6696a', 'Add sub-issues')}</span>
-          </button>
-        </PopoverTrigger>
-        <PopoverContent className="w-80 p-3" align="start">
-          <div className="space-y-3">
-            <ImeInput
-              readOnly={submitting}
-              {...titleField.props}
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  event.preventDefault()
-                  void handleCreate()
-                }
-              }}
-              placeholder={t('auto.components.LinearIssueWorkspace.c182e02de5', 'Sub-issue title')}
-              className="aria-invalid:border-destructive aria-invalid:ring-destructive/20 h-9 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            />
-            {titleField.hint}
-            <div className="flex justify-end">
-              <Button size="sm" onClick={() => void handleCreate()} disabled={submitting}>
-                {submitting ? <LoaderCircle className="size-3.5 animate-spin" /> : null}
-                {t('auto.components.LinearIssueWorkspace.42589845bc', 'Create')}
-              </Button>
+      {issue.readOnly ? null : (
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className="flex h-9 items-center gap-2 rounded-md px-1 text-sm font-medium text-muted-foreground transition hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            >
+              <Plus className="size-4" />
+              <span>{t('auto.components.LinearIssueWorkspace.8c55d6696a', 'Add sub-issues')}</span>
+            </button>
+          </PopoverTrigger>
+          <PopoverContent className="w-80 p-3" align="start">
+            <div className="space-y-3">
+              <ImeInput
+                readOnly={submitting}
+                {...titleField.props}
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault()
+                    void handleCreate()
+                  }
+                }}
+                placeholder={t(
+                  'auto.components.LinearIssueWorkspace.c182e02de5',
+                  'Sub-issue title'
+                )}
+                className="aria-invalid:border-destructive aria-invalid:ring-destructive/20 h-9 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              />
+              {titleField.hint}
+              <div className="flex justify-end">
+                <Button size="sm" onClick={() => void handleCreate()} disabled={submitting}>
+                  {submitting ? <LoaderCircle className="size-3.5 animate-spin" /> : null}
+                  {t('auto.components.LinearIssueWorkspace.42589845bc', 'Create')}
+                </Button>
+              </div>
             </div>
-          </div>
-        </PopoverContent>
-      </Popover>
+          </PopoverContent>
+        </Popover>
+      )}
       {statusRegion}
     </section>
   )

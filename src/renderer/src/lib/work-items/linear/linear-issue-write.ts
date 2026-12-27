@@ -1,7 +1,11 @@
 import { useAppStore } from '@/store/index'
 import type { LinearIssue } from '../../../../../shared/linear/issue-types'
 import type { RowLessSource as RuntimeLinearSettings } from '@/runtime/hosts/selection/default-creation-host'
-import { getLinearSourceScope } from '@/store/slices/linear/linear-slice-scope'
+import {
+  getLinearSourceScope,
+  type LinearReadScope
+} from '@/store/slices/linear/linear-slice-scope'
+import { consumeLinearIssueRead } from '@/store/slices/linear/linear-issue-read-lifecycle'
 import {
   runLinearIssueWrite,
   knownLinearOrganization
@@ -22,7 +26,7 @@ export function writeLinearIssue<T extends { ok: boolean }>(
           state.linearStatus.workspaces?.find((workspace) => workspace.id === issue.workspaceId)
         )
       : undefined
-  return runLinearIssueWrite({
+  const write = runLinearIssueWrite({
     scope,
     issue,
     patch,
@@ -34,4 +38,21 @@ export function writeLinearIssue<T extends { ok: boolean }>(
       }
     }
   })
+  if (issue.viaClaude) {
+    const refresh = (): void => refreshClaudeLinearIssue(issue, scope)
+    void write.then(refresh, refresh)
+  }
+  return write
+}
+
+/** Shows what Linear holds after a write through Claude, whether or not it was confirmed. */
+export function refreshClaudeLinearIssue(
+  issue: Pick<LinearIssue, 'id' | 'workspaceId'>,
+  scope: LinearReadScope
+): void {
+  if (scope.isCurrentRuntime()) {
+    void consumeLinearIssueRead(
+      useAppStore.getState().refreshLinearIssue(issue.id, issue.workspaceId, { scope })
+    ).catch(() => {})
+  }
 }

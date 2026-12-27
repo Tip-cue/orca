@@ -31,6 +31,12 @@ import {
   mapProjectForWorkspace,
   normalizeConcreteWorkspaceId
 } from '../collections/linear-collection-models'
+import {
+  getClaudeLinearView,
+  listClaudeLinearViewIssues,
+  listClaudeLinearViewProjects,
+  listClaudeLinearViews
+} from '../claude-mcp/claude-linear-browse'
 import { readCollection, readConcreteCollection } from '../projects/linear-project-collection-read'
 import { readIssueConnectionPages } from '../projects/linear-project-issue-queries'
 import { linearConnectionHasNextPage } from '../issues/context/linear-connection-pages'
@@ -60,7 +66,9 @@ export async function listCustomViews(
         hasMore: linearConnectionHasNextPage(connection)
       }
     },
-    force
+    force,
+    undefined,
+    () => listClaudeLinearViews(model, first)
   )
 }
 
@@ -82,7 +90,7 @@ export async function getCustomView(
       const entries = await getClients(concreteWorkspaceId)
       const entry = entries[0]
       if (!entry) {
-        return null
+        return getClaudeLinearView(id, model)
       }
       await acquire()
       try {
@@ -134,7 +142,8 @@ export async function listCustomViewIssues(
         return view?.issues
       })
     },
-    force
+    force,
+    () => listClaudeLinearViewIssues({ type: 'CustomView', id }, first)
   )
 }
 
@@ -168,6 +177,7 @@ export async function listCustomViewProjects(
         hasMore: linearConnectionHasNextPage(connection)
       }
     },
-    force
+    force,
+    () => listClaudeLinearViewProjects(id, first)
   )
 }

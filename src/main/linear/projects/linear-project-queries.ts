@@ -32,6 +32,10 @@ import {
   mapProjectForWorkspace,
   normalizeConcreteWorkspaceId
 } from '../collections/linear-collection-models'
+import {
+  getClaudeLinearProject,
+  listClaudeLinearProjects
+} from '../claude-mcp/claude-linear-browse'
 import { readCollection } from './linear-project-collection-read'
 import {
   linearConnectionHasNextPage,
@@ -76,7 +80,8 @@ export async function listProjects(
       }
     },
     force,
-    signal
+    signal,
+    () => listClaudeLinearProjects(trimmed, cap)
   )
 }
 
@@ -165,7 +170,7 @@ export async function getProject(
       const entries = await getClients(concreteWorkspaceId, signal)
       const entry = entries[0]
       if (!entry) {
-        return null
+        return getClaudeLinearProject(projectId)
       }
       await acquire(signal)
       try {

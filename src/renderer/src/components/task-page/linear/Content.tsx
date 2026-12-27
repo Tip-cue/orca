@@ -8,6 +8,7 @@ import { TaskPageLinearProjectList } from './projects/ProjectList'
 import { TaskPageLinearCustomViewList } from './views/CustomViewList'
 import { TaskPageLinearCustomViewProjects } from './views/CustomViewProjects'
 import { TaskPageLinearIssueList, type TaskPageLinearIssueListGroups } from './issues/IssueList'
+import { ClaudeLinearConnect } from './ClaudeConnection'
 import { LinearIcon } from '@/components/icons/LinearIcon'
 export type TaskPageLinearContentGroups = Pick<
   TaskPageGroups,
@@ -36,7 +37,7 @@ export function TaskPageLinearContent({
   const { selectedLinearCustomView } = groups.linearCustomViews
   const { activeLinearIssueContextLabel } = groups.activeLinearList
   const { setLinearConnectOpen } = groups.connectDialogs
-  const { handleUseLinearItem } = groups.composerActions
+  const { handleUseLinearItem, handleLinearAccessConnected } = groups.composerActions
   return taskSource === 'linear' && selectedLinearIssue ? (
     <LinearIssueWorkspace
       issue={selectedLinearIssue}
@@ -73,6 +74,7 @@ export function TaskPageLinearContent({
       >
         {t('auto.components.TaskPage.851017590d', 'Add Linear access')}
       </Button>
+      <ClaudeLinearConnect onConnected={handleLinearAccessConnected} />
     </div>
   ) : selectedLinearProject && linearProjectTab === 'overview' ? (
     <TaskPageLinearProjectOverview groups={groups} />
