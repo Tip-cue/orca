@@ -15,6 +15,7 @@ import {
 import type { DetailComment, LinearState } from '../mobile-tasks-provider-detail-types'
 import type { HostedReviewMergeMethod, TaskItem } from '../mobile-tasks-project-workspace-types'
 import { commentAuthor, isGitHubPrMergeBlocked } from './mobile-tasks-item-comments'
+import { linearConnectionOf } from '../../../../src/shared/linear/connection-choice'
 import { createLinearTask } from './mobile-tasks-item-mapping'
 import {
   type CommentDraftSlot,
@@ -290,7 +291,8 @@ export function useMobileTasksGithubReplyMergeActions<
         const reply = await linearIssueUpdate.request(client, {
           id: item.source.id,
           workspaceId: item.source.workspaceId,
-          updates: { stateId: state.id }
+          updates: { stateId: state.id },
+          begunUnder: linearConnectionOf(item.source)
         })
         linearIssueUpdate.interpret(reply)
         const nextState = {

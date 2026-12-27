@@ -1,3 +1,4 @@
+import type { LinearConnectionChoice } from '#shared/linear/connection-choice'
 import type { LinearCustomViewModel } from '../../../../shared/linear/project-types'
 import type { LinearWorkspaceSelection } from '../../../../shared/linear/workspace-types'
 import { clampLinearIssueListLimit } from '../../../../shared/linear/issue-read-limits'
@@ -45,9 +46,10 @@ export class RuntimeLinearBrowseCommands {
 
   async linearCreateProject(
     input: LinearProjectCreateInput,
-    workspaceId?: string
+    workspaceId?: string,
+    begunUnder?: LinearConnectionChoice
   ): ReturnType<typeof createProject> {
-    return createProject(input, workspaceId)
+    return createProject(input, workspaceId, begunUnder)
   }
 
   linearGetProject(

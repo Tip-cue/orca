@@ -6,6 +6,7 @@ import {
   linearSelectWorkspace,
   linearTestConnection
 } from '@/runtime/linear/runtime-linear-client'
+import { linearChooseConnectionForTarget } from '@/runtime/linear/runtime-linear-account-client'
 import {
   beginLinearMutation,
   isCurrentLinearMutation,
@@ -27,6 +28,7 @@ import type { AppStoreGet, AppStoreSet } from '../../types'
 type LinearConnectionAction =
   | 'testLinearConnection'
   | 'connectLinear'
+  | 'chooseLinearConnection'
   | 'selectLinearWorkspace'
   | 'disconnectLinear'
   | 'disconnectLinearWorkspace'
@@ -95,6 +97,14 @@ export function createLinearConnectionActions(
         }
       }
     },
+    chooseLinearConnection: async (scope, choice) => {
+      const { current } = begin(scope)
+      detachLinearIssuePublication(scope, true)
+      const status = await linearChooseConnectionForTarget(scope.target, choice)
+      if (current()) {
+        publishLinearAccountStatus(set, get, scope, status)
+      }
+    },
     selectLinearWorkspace: async (scope, workspaceId) => {
       const { current } = begin(scope)
       const status = await linearSelectWorkspace(scope.settings, workspaceId)
@@ -107,7 +117,11 @@ export function createLinearConnectionActions(
       detachLinearIssuePublication(scope, true)
       await linearDisconnect(scope.settings)
       if (current()) {
-        publishLinearAccountStatus(set, get, scope, { connected: false, viewer: null })
+        publishLinearAccountStatus(set, get, scope, {
+          connected: false,
+          viewer: null,
+          connectionChoice: get().linearStatus.connectionChoice
+        })
       }
     },
     disconnectLinearWorkspace: async (scope, workspaceId) => {

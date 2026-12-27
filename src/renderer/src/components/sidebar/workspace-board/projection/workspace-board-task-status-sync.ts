@@ -235,9 +235,8 @@ async function syncLinearWorktreeStatus(
 
     const updateResult: LinearMutationResult = await deps.updateIssue(
       settings,
-      issue.id,
-      { stateId: workflowState.id },
-      workspaceId
+      { ...issue, workspaceId },
+      { stateId: workflowState.id }
     )
     if (updateResult.ok === false) {
       return failed(result, {

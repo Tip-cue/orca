@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { LINEAR_CONNECTION_CHOICES } from '../../linear/connection-choice'
 import {
   OptionalFiniteNumber,
   OptionalString,
@@ -21,6 +22,13 @@ export const Connect = lazyZodSchema(() =>
     z.object({ apiKey: requiredString('Invalid API key') })
   ])
 )
+
+export const ChooseConnection = lazyZodSchema(() =>
+  z.object({ choice: z.enum(LINEAR_CONNECTION_CHOICES) })
+)
+
+/** The connection the user began a write under; the host refuses it once another is used. */
+const BegunUnder = lazyZodSchema(() => z.enum(LINEAR_CONNECTION_CHOICES).optional())
 
 export const WorkspaceSelection = lazyZodSchema(() =>
   z
@@ -60,7 +68,8 @@ export const CreateIssue = lazyZodSchema(() =>
     priority: LinearPriority,
     assigneeId: z.union([z.string(), z.null()]).optional(),
     labelIds: LinearLabelIds,
-    clientWriteId: ClientWriteId.optional()
+    clientWriteId: ClientWriteId.optional(),
+    begunUnder: BegunUnder
   })
 )
 
@@ -75,7 +84,8 @@ export const IssueComment = lazyZodSchema(() =>
   z.object({
     issueId: requiredString('Issue ID is required'),
     body: requiredString('Comment body is required'),
-    workspaceId: OptionalString
+    workspaceId: OptionalString,
+    begunUnder: BegunUnder
   })
 )
 
@@ -145,6 +155,7 @@ export const IssueUpdate = lazyZodSchema(() =>
   z.object({
     id: requiredString('Issue ID is required'),
     workspaceId: OptionalString,
+    begunUnder: BegunUnder,
     updates: z.object({
       stateId: OptionalString,
       title: OptionalString,

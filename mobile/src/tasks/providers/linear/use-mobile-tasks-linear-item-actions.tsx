@@ -1,3 +1,4 @@
+import { linearConnectionOf } from '../../../../../src/shared/linear/connection-choice'
 import { translate } from '../../../i18n/mobile-i18n'
 import { triggerError } from '../../../platform/haptics/haptics'
 import type { GithubReplyMergeActionsModel } from '../../item-detail/use-mobile-tasks-github-reply-merge-actions'
@@ -98,7 +99,8 @@ export function useMobileTasksLinearItemActions<
           {
             issueId: item.source.id,
             workspaceId: item.source.workspaceId,
-            body
+            body,
+            begunUnder: linearConnectionOf(item.source)
           },
           { timeoutMs: 30_000 }
         )
@@ -210,7 +212,8 @@ export function useMobileTasksLinearItemActions<
             title,
             workspaceId: item.source.workspaceId,
             parentIssueId: item.source.id,
-            projectId: item.source.project?.id ?? null
+            projectId: item.source.project?.id ?? null,
+            begunUnder: linearConnectionOf(item.source)
           },
           { timeoutMs: 30_000 }
         )

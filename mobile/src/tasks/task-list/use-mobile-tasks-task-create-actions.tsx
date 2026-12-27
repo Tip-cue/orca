@@ -4,8 +4,8 @@ import { describeLoadError } from '../../components/feedback/load-error-descript
 import { isWriteUnconfirmed, sendRememberedWrite } from '../../transport/rpc/remembered-write'
 import type { LinearItemActionsModel } from '../providers/linear/use-mobile-tasks-linear-item-actions'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { linearConnectionOf } from '../../../../src/shared/linear/connection-choice'
 import type { RepoSummary } from '../mobile-tasks-provider-detail-types'
-import type { TaskItem } from '../mobile-tasks-project-workspace-types'
 import {
   createGitHubTask,
   createGitLabTask,
@@ -138,6 +138,7 @@ export function useMobileTasksTaskCreateActions(model: LinearItemActionsModel) {
               title,
               description: createBody.trim() || undefined,
               workspaceId: team.workspaceId,
+              begunUnder: linearConnectionOf(team),
               clientWriteId
             })
         )
@@ -153,6 +154,7 @@ export function useMobileTasksTaskCreateActions(model: LinearItemActionsModel) {
             id: result.id,
             workspaceId: team.workspaceId,
             workspaceName: team.workspaceName,
+            viaClaude: team.viaClaude,
             identifier: result.identifier,
             title: result.title ?? title,
             description: createBody.trim(),
@@ -162,7 +164,7 @@ export function useMobileTasksTaskCreateActions(model: LinearItemActionsModel) {
             labels: [],
             priority: 0,
             updatedAt: new Date().toISOString()
-          }) as Extract<TaskItem, { provider: 'linear' }>
+          })
         )
       }
       setShowCreateTask(false)

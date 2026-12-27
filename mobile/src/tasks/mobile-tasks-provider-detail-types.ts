@@ -156,6 +156,7 @@ export type LinearTeam = {
   workspaceName?: string
   name: string
   key: string
+  viaClaude?: true
 }
 
 export type DetailComment = {

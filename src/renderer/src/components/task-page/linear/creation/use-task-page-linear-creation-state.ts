@@ -7,6 +7,7 @@ import {
 } from '@/lib/work-items/linear/useIssueMetadata'
 import { useTaskCreationDraftRetention } from '@/components/task-page/creation/use-task-creation-draft-retention'
 import { useLinearIssueCreationForm } from './use-linear-issue-creation-form'
+import { useLinearConnectionAtOpen } from './use-linear-connection-at-open'
 import { useNewLinearIssueProjects } from './use-new-linear-issue-projects'
 import { useContextualTour } from '@/components/contextual-tours/use-contextual-tour'
 import { writeNewLinearProjectDraft } from '../../task-page-draft-storage'
@@ -69,6 +70,7 @@ export function useTaskPageLinearCreationState(
     setNewLinearProjectMemberIds([])
     setNewLinearProjectLabelIds([])
   }
+  const newLinearProjectBegunUnder = useLinearConnectionAtOpen(newLinearProjectOpen, availableTeams)
   const discardNewLinearProjectDraft = useTaskCreationDraftRetention({
     open: newLinearProjectOpen,
     draft: {
@@ -81,6 +83,7 @@ export function useTaskPageLinearCreationState(
 
   const issueForm = useLinearIssueCreationForm(groups.providerStatus.providerRuntimeContextKey)
   const { newLinearIssueOpen, newLinearIssueStateId, setNewLinearIssueStateId } = issueForm
+  const newLinearIssueBegunUnder = useLinearConnectionAtOpen(newLinearIssueOpen, availableTeams)
   const [newLinearIssueTeamId, setNewLinearIssueTeamIdState] = useState<string | null>(null)
   const newLinearIssueTargetTeam = useMemo(
     () => availableTeams.find((t) => t.id === newLinearIssueTeamId) ?? availableTeams[0] ?? null,
@@ -184,6 +187,7 @@ export function useTaskPageLinearCreationState(
       newLinearProjectSubmitting,
       setNewLinearProjectSubmitting,
       newLinearProjectTargetTeam,
+      newLinearProjectBegunUnder,
       newLinearProjectMembers,
       newLinearProjectLabels,
       discardNewLinearProjectDraft
@@ -199,6 +203,7 @@ export function useTaskPageLinearCreationState(
       newLinearIssueTeamId,
       setNewLinearIssueTeamId,
       newLinearIssueTargetTeam,
+      newLinearIssueBegunUnder,
       newLinearIssueProjects,
       setNewLinearIssueProjects,
       newLinearIssueProjectsLoading,

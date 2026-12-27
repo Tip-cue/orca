@@ -140,12 +140,9 @@ export function useTaskPageLinearBoard(
           { state: nextState },
           linearTaskSourceContext ?? defaultScopeSource(settings),
           () =>
-            linearUpdateIssue(
-              linearTaskSourceContext ?? defaultScopeSource(settings),
-              issue.id,
-              { stateId: workflowState.id },
-              issue.workspaceId
-            )
+            linearUpdateIssue(linearTaskSourceContext ?? defaultScopeSource(settings), issue, {
+              stateId: workflowState.id
+            })
         )
         if (result.ok === false) {
           toast.error(

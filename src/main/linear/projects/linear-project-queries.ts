@@ -12,6 +12,8 @@ import { errorMessage } from '../../../shared/errors/error-message'
 import { acquire, release } from '../requests/linear-request-concurrency'
 import { clearToken } from '../accounts/linear-token-store'
 import { getClients, isAuthError } from '../accounts/linear-account-client'
+import { getChosenClients, refuseChangedConnection } from '../accounts/linear-connection-choice'
+import type { LinearConnectionChoice } from '#shared/linear/connection-choice'
 import {
   CREATE_PROJECT_MUTATION,
   PROJECT_QUERY,
@@ -163,15 +165,15 @@ export async function getProject(
   if (!projectId) {
     throw new Error('Project ID is required')
   }
+  // Chosen before sharing a request, so a read started on the other connection is never joined.
+  const entry = (await getChosenClients(concreteWorkspaceId, signal))[0]
+  if (!entry) {
+    return getClaudeLinearProject(projectId)
+  }
   const key = `getProject:${concreteWorkspaceId}:${projectId}`
   return coalesce(
     key,
     async () => {
-      const entries = await getClients(concreteWorkspaceId, signal)
-      const entry = entries[0]
-      if (!entry) {
-        return getClaudeLinearProject(projectId)
-      }
       await acquire(signal)
       try {
         signal?.throwIfAborted()
@@ -198,9 +200,14 @@ export async function getProject(
 
 export async function createProject(
   input: LinearProjectCreateInput,
-  workspaceId?: string | null
+  workspaceId?: string | null,
+  begunUnder?: LinearConnectionChoice
 ): Promise<{ ok: true; project: LinearProjectDetail } | { ok: false; error: string }> {
-  const entry = (await getClients(workspaceId))[0]
+  const entry = (await getChosenClients(workspaceId))[0]
+  const refused = refuseChangedConnection(entry, begunUnder)
+  if (refused) {
+    return refused
+  }
   if (!entry) {
     return taskProviderFailure('linear.notConnected', 'Not connected to Linear')
   }

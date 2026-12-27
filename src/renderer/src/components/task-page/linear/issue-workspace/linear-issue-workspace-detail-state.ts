@@ -51,7 +51,9 @@ export function useLinearIssueWorkspaceDetail({
 }): LinearIssueWorkspaceDetailState {
   const publication = useLinearIssuePublication(issue, providerSettings)
   const { isCurrent } = publication
-  const fullIssue = publication.issue ?? issue
+  // An answer from another connection is another account's view, and would let a draft go through it.
+  const fullIssue =
+    publication.issue?.viaClaude === issue.viaClaude ? (publication.issue ?? issue) : issue
   const issueLoading = publication.loading
   const [comments, setComments] = useState<LinearComment[]>([])
   const [commentsLoading, setCommentsLoading] = useState(true)

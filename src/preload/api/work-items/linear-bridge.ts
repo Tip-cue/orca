@@ -2,6 +2,7 @@ import type { LinearLinkedIssueUpdated } from './linear-api'
 import { ipcRenderer } from 'electron'
 import { subscribeToIpc } from '../subscribe-to-ipc'
 import type { LinearProjectDetail } from '../../../shared/linear/project-types'
+import type { LinearConnectionChoice } from '#shared/linear/connection-choice'
 import type { LinearConnectArgs } from '#shared/linear/workspace-types'
 import type { PreloadApi } from '../../api-types'
 
@@ -12,6 +13,9 @@ export const linearApi = {
     return subscribeToIpc('linear:linkedIssueUpdated', listener)
   },
   connect: (args: LinearConnectArgs) => ipcRenderer.invoke('linear:connect', args),
+
+  chooseConnection: (args: { choice: LinearConnectionChoice }) =>
+    ipcRenderer.invoke('linear:chooseConnection', args),
 
   disconnect: (args?: { workspaceId?: string }): Promise<void> =>
     ipcRenderer.invoke('linear:disconnect', args),
@@ -45,6 +49,7 @@ export const linearApi = {
     priority?: number
     assigneeId?: string | null
     labelIds?: string[]
+    begunUnder?: LinearConnectionChoice
   }): Promise<
     | { ok: true; id: string; identifier: string; title: string; url: string }
     | { ok: false; error: string }
@@ -57,6 +62,7 @@ export const linearApi = {
     id: string
     updates: unknown
     workspaceId?: string
+    begunUnder?: LinearConnectionChoice
   }): Promise<{ ok: true } | { ok: false; error: string }> =>
     ipcRenderer.invoke('linear:updateIssue', args),
 
@@ -64,6 +70,7 @@ export const linearApi = {
     issueId: string
     body: string
     workspaceId?: string
+    begunUnder?: LinearConnectionChoice
   }): Promise<{ ok: true; id: string } | { ok: false; error: string }> =>
     ipcRenderer.invoke('linear:addIssueComment', args),
 
@@ -91,6 +98,7 @@ export const linearApi = {
     priority?: number
     startDate?: string
     targetDate?: string
+    begunUnder?: LinearConnectionChoice
   }): Promise<{ ok: true; project: LinearProjectDetail } | { ok: false; error: string }> =>
     ipcRenderer.invoke('linear:createProject', args),
 

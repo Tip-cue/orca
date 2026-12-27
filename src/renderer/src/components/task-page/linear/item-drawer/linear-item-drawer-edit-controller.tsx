@@ -78,7 +78,7 @@ export function useLinearIssueEditController({
             { ...issue, ...editState },
             { state: stateValue },
             providerSettings,
-            () => linearUpdateIssue(providerSettings, issue.id, { stateId }, issue.workspaceId)
+            () => linearUpdateIssue(providerSettings, issue, { stateId })
           ),
         onSuccess: () => {
           useAppStore.getState().invalidateLinearIssueLists({ scope })
@@ -98,7 +98,7 @@ export function useLinearIssueEditController({
       run('priority', {
         mutate: () =>
           writeLinearIssue({ ...issue, ...editState }, { priority }, providerSettings, () =>
-            linearUpdateIssue(providerSettings, issue.id, { priority }, issue.workspaceId)
+            linearUpdateIssue(providerSettings, issue, { priority })
           ),
         onSuccess: () => {
           useAppStore.getState().invalidateLinearIssueLists({ scope })
@@ -117,7 +117,7 @@ export function useLinearIssueEditController({
       run('estimate', {
         mutate: () =>
           writeLinearIssue({ ...issue, ...editState }, { estimate }, providerSettings, () =>
-            linearUpdateIssue(providerSettings, issue.id, { estimate }, issue.workspaceId)
+            linearUpdateIssue(providerSettings, issue, { estimate })
           ),
         onSuccess: () => {
           useAppStore.getState().recordFeatureInteraction('linear-tasks')
@@ -164,7 +164,7 @@ export function useLinearIssueEditController({
             { ...issue, ...editState },
             { assignee: newAssignee },
             providerSettings,
-            () => linearUpdateIssue(providerSettings, issue.id, { assigneeId }, issue.workspaceId)
+            () => linearUpdateIssue(providerSettings, issue, { assigneeId })
           ),
         onSuccess: () => {
           useAppStore.getState().invalidateLinearIssueLists({ scope })
@@ -196,16 +196,11 @@ export function useLinearIssueEditController({
             { labelIds: newLabelIds, labels: newLabels },
             providerSettings,
             () =>
-              linearUpdateIssue(
-                providerSettings,
-                issue.id,
-                {
-                  // An older host ignores the single change and saves the whole list.
-                  labelIds: newLabelIds,
-                  ...(isRemoving ? { removedLabelIds: [labelId] } : { addedLabelIds: [labelId] })
-                },
-                issue.workspaceId
-              )
+              linearUpdateIssue(providerSettings, issue, {
+                // An older host ignores the single change and saves the whole list.
+                labelIds: newLabelIds,
+                ...(isRemoving ? { removedLabelIds: [labelId] } : { addedLabelIds: [labelId] })
+              })
           ),
         onSuccess: () => {
           useAppStore.getState().invalidateLinearIssueLists({ scope })

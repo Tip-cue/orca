@@ -1,3 +1,4 @@
+import type { LinearConnectionChoice } from '#shared/linear/connection-choice'
 import type { LinearWorkspaceSelection } from '../../../../shared/linear/workspace-types'
 import { clampLinearIssueListLimit } from '../../../../shared/linear/issue-read-limits'
 import {
@@ -46,13 +47,17 @@ export class RuntimeLinearIssueCommands {
       dueDate?: string | null
       assigneeId?: string | null
       labelIds?: string[]
-    }
+    },
+    begunUnder?: LinearConnectionChoice
   ): ReturnType<typeof createLinearIssue> {
-    return createLinearIssue(teamId, title, description, workspaceId, {
-      parentId: parentIssueId,
-      projectId,
-      ...options
-    })
+    return createLinearIssue(
+      teamId,
+      title,
+      description,
+      workspaceId,
+      { parentId: parentIssueId, projectId, ...options },
+      begunUnder
+    )
   }
 
   linearGetIssue(id: string, workspaceId?: string): ReturnType<typeof getLinearIssue> {
@@ -62,16 +67,18 @@ export class RuntimeLinearIssueCommands {
   async linearUpdateIssue(
     id: string,
     updates: LinearIssueUpdate,
-    workspaceId?: string
+    workspaceId?: string,
+    begunUnder?: LinearConnectionChoice
   ): ReturnType<typeof updateLinearIssue> {
-    return updateLinearIssue(id, updates, workspaceId)
+    return updateLinearIssue(id, updates, workspaceId, begunUnder)
   }
 
   async linearAddIssueComment(
     issueId: string,
     body: string,
-    workspaceId?: string
+    workspaceId?: string,
+    begunUnder?: LinearConnectionChoice
   ): ReturnType<typeof addLinearIssueComment> {
-    return addLinearIssueComment(issueId, body, workspaceId)
+    return addLinearIssueComment(issueId, body, workspaceId, { begunUnder })
   }
 }

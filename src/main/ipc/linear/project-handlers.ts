@@ -13,6 +13,7 @@ import {
   normalizeWorkspaceSelection
 } from './ipc-args'
 import { clampLinearIssueListLimit } from '../../../shared/linear/issue-read-limits'
+import { isLinearConnectionChoice } from '#shared/linear/connection-choice'
 import type { LinearWorkspaceSelection } from '../../../shared/linear/workspace-types'
 
 export function registerLinearProjectHandlers(ipc: IpcHandleRegistrar): void {
@@ -53,6 +54,7 @@ export function registerLinearProjectHandlers(ipc: IpcHandleRegistrar): void {
         startDate?: string
         targetDate?: string
         workspaceId?: string
+        begunUnder?: unknown
       }
     ) => {
       if (typeof args?.name !== 'string' || !args.name.trim()) {
@@ -98,7 +100,8 @@ export function registerLinearProjectHandlers(ipc: IpcHandleRegistrar): void {
           startDate,
           targetDate
         },
-        normalizeWorkspaceId(args.workspaceId)
+        normalizeWorkspaceId(args.workspaceId),
+        isLinearConnectionChoice(args.begunUnder) ? args.begunUnder : undefined
       )
     }
   )

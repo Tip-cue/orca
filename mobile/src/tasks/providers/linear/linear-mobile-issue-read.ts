@@ -2,6 +2,7 @@ export type LinearMobileIssue = {
   id: string
   workspaceId?: string
   workspaceName?: string
+  viaClaude?: true
   identifier: string
   title: string
   description?: string

@@ -2,6 +2,7 @@ import { registerLazyIpcHandleGroup } from '../lazy-ipc-handle-group'
 
 export const LINEAR_IPC_CHANNELS = [
   'linear:connect',
+  'linear:chooseConnection',
   'linear:disconnect',
   'linear:selectWorkspace',
   'linear:status',

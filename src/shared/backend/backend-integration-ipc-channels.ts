@@ -85,6 +85,7 @@ export const BACKEND_INTEGRATION_IPC_INVOKE_CHANNELS = [
   'jira:generateIssueSummary',
   'jira:cancelGenerateIssueSummary',
   'linear:connect',
+  'linear:chooseConnection',
   'linear:disconnect',
   'linear:selectWorkspace',
   'linear:status',

@@ -6,6 +6,7 @@ import { addIssueComment, getIssueComments } from '../../linear/issues/linear-is
 import { normalizeWorkspaceId, normalizeWorkspaceSelection } from './ipc-args'
 import { clampLinearIssueListLimit } from '../../../shared/linear/issue-read-limits'
 import { optionalParsedLinearIssueAttributeFilter } from '../../../shared/linear/issue-attribute-filter'
+import { isLinearConnectionChoice } from '#shared/linear/connection-choice'
 import type { LinearIssueUpdate } from '../../../shared/work-items/issue-mutation-types'
 import type { LinearWorkspaceSelection } from '../../../shared/linear/workspace-types'
 
@@ -67,6 +68,7 @@ export function registerLinearIssueHandlers(ipc: IpcHandleRegistrar): void {
         priority?: number
         assigneeId?: string | null
         labelIds?: string[]
+        begunUnder?: unknown
       }
     ) => {
       if (typeof args?.teamId !== 'string' || !args.teamId.trim()) {
@@ -100,7 +102,8 @@ export function registerLinearIssueHandlers(ipc: IpcHandleRegistrar): void {
           priority: typeof args.priority === 'number' ? args.priority : undefined,
           assigneeId: typeof args.assigneeId === 'string' ? args.assigneeId.trim() : null,
           labelIds: Array.isArray(args.labelIds) ? args.labelIds.map((id) => id.trim()) : undefined
-        }
+        },
+        isLinearConnectionChoice(args.begunUnder) ? args.begunUnder : undefined
       )
     }
   )
@@ -114,7 +117,15 @@ export function registerLinearIssueHandlers(ipc: IpcHandleRegistrar): void {
 
   ipc.handle(
     'linear:updateIssue',
-    async (_event, args: { id: string; updates: LinearIssueUpdate; workspaceId?: string }) => {
+    async (
+      _event,
+      args: {
+        id: string
+        updates: LinearIssueUpdate
+        workspaceId?: string
+        begunUnder?: unknown
+      }
+    ) => {
       if (typeof args?.id !== 'string' || !args.id.trim()) {
         return { ok: false, error: 'Issue ID is required' }
       }
@@ -161,13 +172,21 @@ export function registerLinearIssueHandlers(ipc: IpcHandleRegistrar): void {
       ) {
         return { ok: false, error: 'Invalid project ID' }
       }
-      return updateIssue(args.id.trim(), args.updates, normalizeWorkspaceId(args.workspaceId))
+      return updateIssue(
+        args.id.trim(),
+        args.updates,
+        normalizeWorkspaceId(args.workspaceId),
+        isLinearConnectionChoice(args.begunUnder) ? args.begunUnder : undefined
+      )
     }
   )
 
   ipc.handle(
     'linear:addIssueComment',
-    async (_event, args: { issueId: string; body: string; workspaceId?: string }) => {
+    async (
+      _event,
+      args: { issueId: string; body: string; workspaceId?: string; begunUnder?: unknown }
+    ) => {
       if (typeof args?.issueId !== 'string' || !args.issueId.trim()) {
         return { ok: false, error: 'Issue ID is required' }
       }
@@ -177,7 +196,8 @@ export function registerLinearIssueHandlers(ipc: IpcHandleRegistrar): void {
       return addIssueComment(
         args.issueId.trim(),
         args.body.trim(),
-        normalizeWorkspaceId(args.workspaceId)
+        normalizeWorkspaceId(args.workspaceId),
+        { begunUnder: isLinearConnectionChoice(args.begunUnder) ? args.begunUnder : undefined }
       )
     }
   )

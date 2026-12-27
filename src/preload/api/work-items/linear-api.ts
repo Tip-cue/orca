@@ -1,4 +1,5 @@
 import type { RuntimeClientEvent } from '../../../shared/remote-runtime/session-graph/runtime-client-events'
+import type { LinearConnectionChoice } from '#shared/linear/connection-choice'
 import type { LinearIssueAttributeFilter } from '../../../shared/linear/issue-attribute-filter'
 import type { LinearIssueUpdate } from '../../../shared/work-items/issue-mutation-types'
 import type { LinearComment, LinearIssue } from '../../../shared/linear/issue-types'
@@ -30,6 +31,7 @@ export type LinearApi = {
   connect: (
     args: LinearConnectArgs
   ) => Promise<{ ok: true; viewer: LinearViewer } | { ok: false; error: string }>
+  chooseConnection: (args: { choice: LinearConnectionChoice }) => Promise<LinearConnectionStatus>
   disconnect: (args?: { workspaceId?: string }) => Promise<void>
   selectWorkspace: (args: {
     workspaceId: LinearWorkspaceSelection
@@ -60,6 +62,7 @@ export type LinearApi = {
     priority?: number
     assigneeId?: string | null
     labelIds?: string[]
+    begunUnder?: LinearConnectionChoice
   }) => Promise<
     | { ok: true; id: string; identifier: string; title: string; url: string }
     | { ok: false; error: string }
@@ -69,11 +72,13 @@ export type LinearApi = {
     id: string
     updates: LinearIssueUpdate
     workspaceId?: string
+    begunUnder?: LinearConnectionChoice
   }) => Promise<{ ok: true } | { ok: false; error: string }>
   addIssueComment: (args: {
     issueId: string
     body: string
     workspaceId?: string
+    begunUnder?: LinearConnectionChoice
   }) => Promise<{ ok: true; id: string } | { ok: false; error: string }>
   issueComments: (args: { issueId: string; workspaceId?: string }) => Promise<LinearComment[]>
   listTeams: (args?: { workspaceId?: LinearWorkspaceSelection }) => Promise<LinearTeam[]>
@@ -95,6 +100,7 @@ export type LinearApi = {
     priority?: number
     startDate?: string
     targetDate?: string
+    begunUnder?: LinearConnectionChoice
   }) => Promise<{ ok: true; project: LinearProjectDetail } | { ok: false; error: string }>
   getProject: (args: {
     id: string

@@ -21,6 +21,7 @@ export const LINEAR_PROJECT_CREATE_METHOD = defineMethod({
         startDate: params.startDate?.trim() || undefined,
         targetDate: params.targetDate?.trim() || undefined
       },
-      params.workspaceId
+      params.workspaceId,
+      params.begunUnder
     )
 })

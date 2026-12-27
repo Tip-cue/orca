@@ -91,12 +91,7 @@ export function LinearIssueProjectSelector({
       const scope = getLinearSourceScope(providerSettings)
       setSavingProjectId(project.id)
       try {
-        const result = await linearUpdateIssue(
-          providerSettings,
-          issue.id,
-          { projectId: project.id },
-          issue.workspaceId
-        )
+        const result = await linearUpdateIssue(providerSettings, issue, { projectId: project.id })
         if (result.ok) {
           confirmLinearIssueWrite({
             scope,

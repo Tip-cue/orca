@@ -123,7 +123,7 @@ export function LinearIssueTextEditor({
       setSavingField(field)
       try {
         const result = await writeLinearIssue(issue, patch, providerSettings, () =>
-          linearUpdateIssue(providerSettings, issue.id, patch, issue.workspaceId)
+          linearUpdateIssue(providerSettings, issue, patch)
         )
         if (!result.ok) {
           throw new Error(taskProviderErrorMessage(result))

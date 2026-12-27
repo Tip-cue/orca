@@ -38,6 +38,7 @@ export function useTaskPageLinearIssueCreation(
     newLinearIssueProjectId,
     newLinearIssueLabelIds,
     newLinearIssueTargetTeam,
+    newLinearIssueBegunUnder,
     captureNewLinearIssueDraft,
     completeNewLinearIssueDraft,
     beginNewLinearIssue,
@@ -116,7 +117,8 @@ export function useTaskPageLinearIssueCreation(
         priority: newLinearIssuePriority,
         assigneeId: newLinearIssueAssigneeId || undefined,
         projectId: newLinearIssueProjectId || null,
-        labelIds: newLinearIssueLabelIds.length > 0 ? newLinearIssueLabelIds : undefined
+        labelIds: newLinearIssueLabelIds.length > 0 ? newLinearIssueLabelIds : undefined,
+        begunUnder: newLinearIssueBegunUnder
       }).catch((error: unknown) => ({
         ok: false as const,
         error: extractIpcErrorMessage(error, '')
@@ -184,6 +186,7 @@ export function useTaskPageLinearIssueCreation(
     newLinearIssueBody,
     newLinearIssueSubmitting,
     newLinearIssueTargetTeam,
+    newLinearIssueBegunUnder,
     newLinearIssueTitle,
     newLinearIssueStateId,
     newLinearIssuePriority,

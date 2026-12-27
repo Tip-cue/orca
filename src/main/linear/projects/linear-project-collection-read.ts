@@ -5,11 +5,8 @@ import type {
 } from '../../../shared/linear/workspace-types'
 import { acquire, release } from '../requests/linear-request-concurrency'
 import { clearToken } from '../accounts/linear-token-store'
-import {
-  getClients,
-  isAuthError,
-  type LinearClientForWorkspace
-} from '../accounts/linear-account-client'
+import { isAuthError, type LinearClientForWorkspace } from '../accounts/linear-account-client'
+import { getChosenClients } from '../accounts/linear-connection-choice'
 import {
   coalesce,
   normalizeConcreteWorkspaceId,
@@ -28,7 +25,7 @@ export async function readCollection<T>(
   signal?: AbortSignal,
   viaClaude?: () => Promise<LinearCollectionResult<T>>
 ): Promise<LinearCollectionResult<T>> {
-  const entries = await getClients(workspaceId, signal)
+  const entries = await getChosenClients(workspaceId, signal)
   if (entries.length === 0) {
     return viaClaude ? viaClaude() : { items: [] }
   }
