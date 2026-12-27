@@ -12,6 +12,7 @@ import {
   collectLinkedLinearIssueRefsFromWorktrees,
   linkedLinearIssueRefsSignature
 } from '@/components/task-page/linear/issues/task-page-linear-in-orca-issues'
+import type { LinearIssueSort } from '@/components/task-page/linear/issues/task-page-linear-issue-sort'
 import type { LinearMode } from '@/components/task-page/task-page-localized-options'
 import {
   type LinearViewMode,
@@ -129,6 +130,7 @@ export function useTaskPageLinearViewState(
   const [linearViewMode, setLinearViewMode] = useState<LinearViewMode>(DEFAULT_LINEAR_VIEW_MODE)
   const [linearGroupBy, setLinearGroupBy] = useState<LinearGroupBy>(DEFAULT_LINEAR_GROUP_BY)
   const [linearOrderBy, setLinearOrderBy] = useState<LinearOrderBy>(DEFAULT_LINEAR_ORDER_BY)
+  const [linearSort, setLinearSort] = useState<LinearIssueSort | null>(null)
   const [linearDisplayProperties, setLinearDisplayProperties] = useState<
     ReadonlySet<LinearDisplayProperty>
   >(() => new Set(LINEAR_DISPLAY_PROPERTIES))
@@ -234,6 +236,8 @@ export function useTaskPageLinearViewState(
       setLinearGroupBy,
       linearOrderBy,
       setLinearOrderBy,
+      linearSort,
+      setLinearSort,
       linearDisplayProperties,
       setLinearDisplayProperties,
       linearTeamPropertyTouched,

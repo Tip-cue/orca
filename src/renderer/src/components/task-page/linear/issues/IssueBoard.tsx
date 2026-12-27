@@ -1,6 +1,5 @@
 import type { TaskPageGroups } from '../../task-page-groups'
 import { cn } from '@/lib/class-names'
-import { LIST_TABLE_SPAN_TRACKS_CLASS } from '@/lib/list-interaction/list-table-layout'
 import { RailPageScroll } from '@/components/rail-page/RailPage'
 import { useTranslate } from '@/i18n/use-translate'
 import {
@@ -13,12 +12,13 @@ import {
   clampLinearIssueListLimit,
   LINEAR_ISSUE_LIST_MAX
 } from '../../../../../../shared/linear/issue-read-limits'
-import { GITHUB_TASK_HEADER_SURFACE_CLASS, LINEAR_ITEM_LIMIT } from '../../task-page-source-context'
+import { LINEAR_ITEM_LIMIT } from '../../task-page-source-context'
 import {
   TaskPageLinearIssueBoardColumns,
   type TaskPageLinearIssueBoardColumnsGroups
 } from './IssueBoardColumns'
 import { TaskPageLinearIssueTable } from './IssueTable'
+import { TaskPageLinearIssueTableHeader } from './IssueTableHeader'
 import { LinearIcon } from '@/components/icons/LinearIcon'
 export type TaskPageLinearIssueBoardGroups = Pick<
   TaskPageGroups,
@@ -39,7 +39,7 @@ export function TaskPageLinearIssueBoard({
   const t = useTranslate()
   const { setLinearIssueLimit, linearIssuesHasMore, linearError } = groups.linearIssueList
   const { linearAttributeFilter } = groups.linearFilterState
-  const { linearMode, linearViewMode, linearGroupBy } = groups.linearView
+  const { linearMode, linearViewMode } = groups.linearView
   const {
     activeLinearIssues,
     activeLinearIssueLoading,
@@ -49,7 +49,6 @@ export function TaskPageLinearIssueBoard({
   } = groups.activeLinearList
   const { linearSearchActive } = groups.linearFilters
   const { filteredLinearIssues } = groups.linearListPage
-  const { effectiveLinearDisplayProperties, linearIssueGridStyle } = groups.linearPresentation
   // Why: the plain list's own read decides; host-wide status flags any broken workspace.
   const linearLoginUnreadable =
     activeLinearIssues.length === 0 &&
@@ -61,41 +60,10 @@ export function TaskPageLinearIssueBoard({
       className={cn(
         'min-h-0 flex-1 overflow-y-auto scrollbar-sleek',
         // Focus and keyboard selection scroll rows clear of the sticky header.
-        linearViewMode === 'list' && linearGroupBy === 'none' && 'lg:scroll-pt-8'
+        linearViewMode === 'list' && 'lg:scroll-pt-8'
       )}
     >
-      {linearViewMode === 'list' && linearGroupBy === 'none' ? (
-        // Inside the scroller so the header scrolls sideways with the rows; sticky so it stays on top.
-        <div
-          className={cn(
-            'sticky top-0 z-30 grid h-8 items-center gap-3 border-b border-border/50 rail-page-row-gutter text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground max-lg:!hidden lg:grid-cols-[var(--linear-grid-template)] [&>span]:min-w-0 [&>span]:truncate',
-            GITHUB_TASK_HEADER_SURFACE_CLASS,
-            LIST_TABLE_SPAN_TRACKS_CLASS
-          )}
-          style={linearIssueGridStyle}
-        >
-          <span>{t('auto.components.TaskPage.37e7ee311e', 'Key')}</span>
-          <span>{t('auto.components.TaskPage.b1eaa18ace', 'Issue')}</span>
-          {effectiveLinearDisplayProperties.has('labels') ? (
-            <span>{t('auto.components.TaskPage.d0ca4aa1d0', 'Labels')}</span>
-          ) : null}
-          {effectiveLinearDisplayProperties.has('team') ? (
-            <span>{t('auto.components.TaskPage.a98cbe7664', 'Team')}</span>
-          ) : null}
-          {effectiveLinearDisplayProperties.has('state') ? (
-            <span>{t('auto.components.TaskPage.154b0fa623', 'Status')}</span>
-          ) : null}
-          {effectiveLinearDisplayProperties.has('assignee') ? (
-            <span className="text-center">
-              {t('auto.components.TaskPage.d2a876ca53', 'Assignee')}
-            </span>
-          ) : null}
-          {effectiveLinearDisplayProperties.has('updated') ? (
-            <span>{t('auto.components.TaskPage.f362667d55', 'Updated')}</span>
-          ) : null}
-          <span>{t('auto.components.TaskPage.linearWorktreesColumn', 'Workspaces')}</span>
-        </div>
-      ) : null}
+      {linearViewMode === 'list' ? <TaskPageLinearIssueTableHeader groups={groups} /> : null}
       {linearLoginUnreadable ? (
         <div className="m-4 flex flex-col items-center justify-center rounded-md border border-border/50 bg-muted/50 px-6 py-14 text-center shadow-sm">
           <LinearIcon className="mb-4 size-8 text-muted-foreground/60" />

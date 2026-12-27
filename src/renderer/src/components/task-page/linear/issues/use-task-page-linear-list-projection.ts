@@ -6,6 +6,11 @@ import {
   LINEAR_ISSUE_LIST_MAX
 } from '../../../../../../shared/linear/issue-read-limits'
 import { compareLinearIssues } from './task-page-linear-issue-grouping'
+import {
+  nextLinearIssueSort,
+  sortLinearIssues,
+  type LinearIssueSortField
+} from './task-page-linear-issue-sort'
 import { settleTaskPageLinearIssueTargetPage } from './task-page-linear-cache-selectors'
 import { LINEAR_ITEM_LIMIT } from '../../task-page-source-context'
 export function useTaskPageLinearListProjection(
@@ -25,7 +30,7 @@ export function useTaskPageLinearListProjection(
     setLinearIssueLoadingTargetPage,
     appliedLinearSearch
   } = groups.linearIssueList
-  const { linearMode, linearOrderBy } = groups.linearView
+  const { linearMode, linearViewMode, linearOrderBy, linearSort, setLinearSort } = groups.linearView
   const {
     selectedLinearProject,
     linearProjectTab,
@@ -44,6 +49,7 @@ export function useTaskPageLinearListProjection(
     activeLinearIssues,
     activeLinearIssueLoading,
     activeLinearIssueError,
+    activeLinearIssueHasCollectionError,
     activeLinearIssueContextLabel,
     activeLinearIssuePage,
     activeLinearIssueLoadingTargetPage,
@@ -73,9 +79,28 @@ export function useTaskPageLinearListProjection(
     linearTeamSelection
   ])
   const orderedLinearIssues = useMemo(
-    () => [...filteredLinearIssues].sort((a, b) => compareLinearIssues(a, b, linearOrderBy)),
-    [filteredLinearIssues, linearOrderBy]
+    () =>
+      sortLinearIssues(
+        [...filteredLinearIssues].sort((a, b) => compareLinearIssues(a, b, linearOrderBy)),
+        // The board has no column headers to show or clear a sort.
+        linearViewMode === 'list' ? linearSort : null
+      ),
+    [filteredLinearIssues, linearOrderBy, linearSort, linearViewMode]
   )
+  // Search ranks by relevance and returns one page; every other read is newest-updated first.
+  const searchedLinear =
+    !activeLinearIssueContextLabel &&
+    linearMode !== 'in-orca' &&
+    appliedLinearSearch.trim().length > 0
+  const linearSortCoversLoadedOnly =
+    linearViewMode === 'list' &&
+    linearSort !== null &&
+    (searchedLinear
+      ? activeLinearIssues.length >= LINEAR_ITEM_LIMIT
+      : !(linearSort.field === 'updated' && linearSort.direction === 'desc') &&
+        (activeLinearIssueCanRequestMore ||
+          activeLinearIssueHasCollectionError ||
+          activeLinearIssues.length >= LINEAR_ISSUE_LIST_MAX))
   const loadedLinearIssuePages = Math.max(
     1,
     Math.ceil(orderedLinearIssues.length / LINEAR_ITEM_LIMIT)
@@ -179,6 +204,13 @@ export function useTaskPageLinearListProjection(
       setActiveLinearIssuePage
     ]
   )
+  const handleLinearSort = useCallback(
+    (field: LinearIssueSortField) => {
+      setLinearSort((current) => nextLinearIssueSort(current, field))
+      handleLinearIssuePageChange(0)
+    },
+    [handleLinearIssuePageChange, setLinearSort]
+  )
   const showLinearEmptyFilteredLoadMore =
     orderedLinearIssues.length === 0 && !activeLinearIssueError && activeLinearIssueCanRequestMore
   const handleLinearEmptyFilteredLoadMore = useCallback(() => {
@@ -237,6 +269,8 @@ export function useTaskPageLinearListProjection(
     pagedLinearIssues,
     showLinearIssuePagination,
     handleLinearIssuePageChange,
+    handleLinearSort,
+    linearSortCoversLoadedOnly,
     showLinearEmptyFilteredLoadMore,
     handleLinearEmptyFilteredLoadMore
   }

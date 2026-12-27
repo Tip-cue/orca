@@ -29,8 +29,13 @@ export function useTaskPageLinearBoard(
 ) {
   const { settings } = groups.taskPage
   const { linearTaskSourceContext } = groups.sourceHosts
-  const { linearGroupBy, linearOrderBy, setLinearDisplayProperties, setLinearTeamPropertyTouched } =
-    groups.linearView
+  const {
+    linearGroupBy,
+    linearOrderBy,
+    setLinearSort,
+    setLinearDisplayProperties,
+    setLinearTeamPropertyTouched
+  } = groups.linearView
   const {
     linearBoardDraggingIssueId,
     setLinearBoardDraggingIssueId,
@@ -182,6 +187,8 @@ export function useTaskPageLinearBoard(
       if (property === 'team') {
         setLinearTeamPropertyTouched(true)
       }
+      // A hidden column cannot show that it orders the list.
+      setLinearSort((prev) => (prev?.field === property ? null : prev))
       setLinearDisplayProperties((prev) => {
         const next = new Set(prev)
         if (next.has(property)) {
@@ -192,7 +199,7 @@ export function useTaskPageLinearBoard(
         return next
       })
     },
-    [setLinearTeamPropertyTouched, setLinearDisplayProperties]
+    [setLinearTeamPropertyTouched, setLinearSort, setLinearDisplayProperties]
   )
   return {
     linearBoardSections,
