@@ -49,7 +49,8 @@ export function TaskPageLinearIssueToolbar({
     linearGroupBy,
     setLinearGroupBy,
     linearOrderBy,
-    setLinearOrderBy
+    setLinearOrderBy,
+    setLinearSort
   } = groups.linearView
   const { selectedLinearProject, setLinearProjectTab } = groups.linearProject
   const { setSelectedLinearCustomView, setLinearProjectParentView } = groups.linearCustomViews
@@ -171,7 +172,10 @@ export function TaskPageLinearIssueToolbar({
             </DropdownMenuLabel>
             <DropdownMenuRadioGroup
               value={linearOrderBy}
-              onValueChange={(value) => setLinearOrderBy(value as LinearOrderBy)}
+              onValueChange={(value) => {
+                setLinearOrderBy(value as LinearOrderBy)
+                setLinearSort(null)
+              }}
             >
               {linearOrderOptions.map((option) => (
                 <DropdownMenuRadioItem key={option.id} value={option.id}>

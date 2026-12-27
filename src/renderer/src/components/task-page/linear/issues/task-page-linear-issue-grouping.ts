@@ -7,6 +7,7 @@ import type {
 import { getLinearPriorityLabel } from '../../task-page-localized-options'
 import { translate } from '../../../../i18n/i18n'
 import { compareNumericLocaleText } from '../../../../../../shared/i18n/locale-text-collators'
+import { sortLinearIssues, type LinearIssueSort } from './task-page-linear-issue-sort'
 import type { Translate } from '../../../../i18n/use-translate'
 
 export type LinearGroupSection = {
@@ -80,7 +81,8 @@ export function groupLinearIssues(
   issues: LinearIssue[],
   groupBy: LinearGroupBy,
   orderBy: LinearOrderBy,
-  t: Translate = translate
+  t: Translate = translate,
+  sort: LinearIssueSort | null = null
 ): LinearGroupSection[] {
   const sorted = [...issues].sort((a, b) => compareLinearIssues(a, b, orderBy))
   if (groupBy === 'none') {
@@ -88,7 +90,7 @@ export function groupLinearIssues(
       {
         key: 'all',
         label: t('auto.components.TaskPage.dfc0c79bd8', 'Issues'),
-        issues: sorted
+        issues: sortLinearIssues(sorted, sort)
       }
     ]
   }
@@ -106,6 +108,10 @@ export function groupLinearIssues(
       })
     }
   }
-  const groups = [...sections.values()]
+  // A header sort orders the issues inside each group; the groups stay where they are.
+  const groups = [...sections.values()].map((section) => ({
+    ...section,
+    issues: sortLinearIssues(section.issues, sort)
+  }))
   return groupBy === 'status' ? orderLinearStatusSections(groups) : groups
 }

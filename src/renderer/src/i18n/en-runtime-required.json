@@ -4245,6 +4245,8 @@
   },
   "taskProviders": {
     "linear": {
+      "sortedLoadedOnly_one": "Sorting only the {{count}} loaded issue. Linear may have more.",
+      "sortedLoadedOnly_other": "Sorting only the {{count}} loaded issues. Linear may have more.",
       "truncated": {
         "issues_one": "Showing the first {{count}} issue. Search or open Linear for the full set.",
         "issues_other": "Showing the first {{count}} issues. Search or open Linear for the full set.",

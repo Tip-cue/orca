@@ -22,6 +22,8 @@ export function TaskPageLinearIssueList({
   const { selectedLinearCustomView, linearCustomViewIssuesResult } = groups.linearCustomViews
   const { activeLinearIssueLoading, activeLinearIssueLoadingTargetPage } = groups.activeLinearList
   const {
+    filteredLinearIssues,
+    linearSortCoversLoadedOnly,
     linearIssueTotalPages,
     visibleLinearIssuePage,
     showLinearIssuePagination,
@@ -34,6 +36,21 @@ export function TaskPageLinearIssueList({
       <TaskPageLinearIssueToolbar groups={groups} />
 
       <TaskPageLinearIssueBoard groups={groups} />
+      {linearSortCoversLoadedOnly ? (
+        <p
+          role="status"
+          className="flex-none border-t border-border/50 bg-muted/50 px-4 py-2 text-center text-xs text-muted-foreground"
+        >
+          {t(
+            'taskProviders.linear.sortedLoadedOnly',
+            'Sorting only the {{count}} loaded issues. Linear may have more.',
+            {
+              count: filteredLinearIssues.length,
+              defaultValue_one: 'Sorting only the {{count}} loaded issue. Linear may have more.'
+            }
+          )}
+        </p>
+      ) : null}
       {selectedLinearProject && linearProjectTab === 'issues' ? (
         <>
           <LinearCollectionNotice
