@@ -160,7 +160,8 @@ function linearWorkspaceSignature(workspace: LinearWorkspace): string {
     workspace.organizationUrlKey ?? '',
     workspace.displayName,
     workspace.email ?? '',
-    workspace.credentialRevision ?? 0
+    workspace.credentialRevision ?? 0,
+    workspace.viaClaude ? 'claude' : ''
   ].join('\u001f')
 }
 

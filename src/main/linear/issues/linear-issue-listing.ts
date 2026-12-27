@@ -33,6 +33,7 @@ import {
   sortLimitAndDescribeIssues
 } from './linear-issue-query-support'
 import { linearConnectionHasNextPage } from './context/linear-connection-pages'
+import { listClaudeLinearIssues } from '../claude-mcp/claude-linear-source'
 import { linearUncappedReadDeadline } from '../requests/linear-read-budget'
 
 export type LinearListFilter = 'assigned' | 'created' | 'all' | 'completed' | 'open'
@@ -256,7 +257,10 @@ export async function listIssues(
   }
   const entries = await getClients(workspaceId, options?.signal)
   if (entries.length === 0) {
-    return { items: [] }
+    return listClaudeLinearIssues(filter, effectiveLimit, {
+      attributeFilter,
+      teamIds: options?.teamId ? [options.teamId] : options?.teamIds
+    })
   }
 
   return readListIssuePages(

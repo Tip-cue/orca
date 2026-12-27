@@ -25,11 +25,12 @@ export async function readCollection<T>(
     yieldSlot: () => Promise<void>
   ) => Promise<LinearCollectionResult<T>>,
   force = false,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  viaClaude?: () => Promise<LinearCollectionResult<T>>
 ): Promise<LinearCollectionResult<T>> {
   const entries = await getClients(workspaceId, signal)
   if (entries.length === 0) {
-    return { items: [] }
+    return viaClaude ? viaClaude() : { items: [] }
   }
   // Resolve mutable default/all selections before sharing an in-flight request.
   const scopedKey = JSON.stringify([
@@ -88,8 +89,9 @@ export async function readConcreteCollection<T>(
   key: string,
   workspaceId: LinearConcreteWorkspaceId,
   load: (entry: LinearClientForWorkspace) => Promise<LinearCollectionResult<T>>,
-  force = false
+  force = false,
+  viaClaude?: () => Promise<LinearCollectionResult<T>>
 ): Promise<LinearCollectionResult<T>> {
   const concreteWorkspaceId = normalizeConcreteWorkspaceId(workspaceId)
-  return readCollection(key, concreteWorkspaceId, load, force)
+  return readCollection(key, concreteWorkspaceId, load, force, undefined, viaClaude)
 }

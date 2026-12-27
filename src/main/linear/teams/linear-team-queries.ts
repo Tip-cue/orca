@@ -12,6 +12,12 @@ import { acquire, release } from '../requests/linear-request-concurrency'
 import { clearToken } from '../accounts/linear-token-store'
 import { getClients, isAuthError } from '../accounts/linear-account-client'
 import {
+  getClaudeLinearTeamLabels,
+  getClaudeLinearTeamMembers,
+  getClaudeLinearTeamStates,
+  listClaudeLinearTeams
+} from '../claude-mcp/claude-linear-browse'
+import {
   fetchAllTeamLabels,
   fetchAllTeamMembers,
   fetchAllTeamsForWorkspace,
@@ -23,7 +29,7 @@ export async function listTeams(
 ): Promise<LinearTeam[]> {
   const entries = await getClients(workspaceId)
   if (entries.length === 0) {
-    return []
+    return listClaudeLinearTeams()
   }
 
   const results = await Promise.all(
@@ -118,11 +124,12 @@ async function readTeamResource<T>(
   workspaceId: string | null | undefined,
   fetchAll: (team: LinearTeamHandle, signal?: AbortSignal) => Promise<T[]>,
   fallbackWarning?: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  viaClaude?: (teamId: string) => Promise<T[]>
 ): Promise<T[]> {
   const entry = (await getClients(workspaceId, signal))[0]
   if (!entry) {
-    return []
+    return viaClaude ? viaClaude(teamId) : []
   }
 
   await acquire(signal)
@@ -150,7 +157,14 @@ export async function getTeamStates(
   teamId: string,
   workspaceId?: string | null
 ): Promise<LinearWorkflowState[]> {
-  return readTeamResource(teamId, workspaceId, fetchAllTeamStates, 'getTeamStates')
+  return readTeamResource(
+    teamId,
+    workspaceId,
+    fetchAllTeamStates,
+    'getTeamStates',
+    undefined,
+    getClaudeLinearTeamStates
+  )
 }
 
 export async function getTeamStatesOrThrow(
@@ -165,7 +179,14 @@ export async function getTeamLabels(
   teamId: string,
   workspaceId?: string | null
 ): Promise<LinearLabel[]> {
-  return readTeamResource(teamId, workspaceId, fetchAllTeamLabels, 'getTeamLabels')
+  return readTeamResource(
+    teamId,
+    workspaceId,
+    fetchAllTeamLabels,
+    'getTeamLabels',
+    undefined,
+    getClaudeLinearTeamLabels
+  )
 }
 
 export async function getTeamLabelsOrThrow(
@@ -180,7 +201,14 @@ export async function getTeamMembers(
   teamId: string,
   workspaceId?: string | null
 ): Promise<LinearMember[]> {
-  return readTeamResource(teamId, workspaceId, fetchAllTeamMembers, 'getTeamMembers')
+  return readTeamResource(
+    teamId,
+    workspaceId,
+    fetchAllTeamMembers,
+    'getTeamMembers',
+    undefined,
+    getClaudeLinearTeamMembers
+  )
 }
 
 export async function getTeamMembersOrThrow(

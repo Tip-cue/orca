@@ -126,13 +126,22 @@ export function LinearIssueActivity({
         </div>
       ) : null}
 
-      <LinearIssueCommentFooter
-        issueId={issue.id}
-        workspaceId={issue.workspaceId}
-        onCommentAdded={onCommentAdded}
-        variant="linear-page"
-        sourceContext={sourceContext}
-      />
+      {issue.readOnly ? (
+        <p className="text-sm text-muted-foreground">
+          {t(
+            'taskProviders.linear.claudeReadOnly',
+            'Claude Code’s Linear connection cannot make changes. Edit or comment on this issue in Linear.'
+          )}
+        </p>
+      ) : (
+        <LinearIssueCommentFooter
+          issueId={issue.id}
+          workspaceId={issue.workspaceId}
+          onCommentAdded={onCommentAdded}
+          variant="linear-page"
+          sourceContext={sourceContext}
+        />
+      )}
     </section>
   )
 }

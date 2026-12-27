@@ -220,6 +220,7 @@ export const BOT_CONNECTORS_METHOD = defineMethod({
                 : 'Orca Cloud could not list them.'
         }
     const googleConnect = await resolveGoogleConnect()
+    const linearStatus = await runtime.linearStatus()
     return {
       bot: bot.name,
       services: botConnectorServices(
@@ -233,7 +234,8 @@ export const BOT_CONNECTORS_METHOD = defineMethod({
               : capabilities && !capabilities.ok
                 ? capabilities.message
                 : undefined,
-          linear: (await runtime.linearStatus()).connected,
+          // A bot needs its own Linear access; reading through Claude lends it none.
+          linear: linearStatus.connected && !linearStatus.workspaces?.some((w) => w.viaClaude),
           google: (await googleConnect?.accounts()) ?? [],
           googleApp: Boolean(await googleConnect?.client()),
           googleDefault: googleConnect ? await readGoogleDefaultAccount() : { email: null },

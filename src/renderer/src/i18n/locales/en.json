@@ -30748,7 +30748,15 @@
         "issues_one": "Showing the first {{count}} issue. Search or open Linear for the full set.",
         "issues_other": "Showing the first {{count}} issues. Search or open Linear for the full set."
       },
-      "hostKeyStorage": "This key is stored on {{host}}."
+      "hostKeyStorage": "This key is stored on {{host}}.",
+      "claudeLabel": "Through Claude Code",
+      "claudeConnecting": "Checking Claude Code...",
+      "claudeConnect": "Use Claude Code’s connection",
+      "claudeConnectHint": "Uses the Linear MCP server set up in Claude Code, so no API key is needed. You can read issues, projects and views, and edit, comment on and create issues.",
+      "claudeSource": "{{workspace}}, through Claude Code.",
+      "claudeSourceProjects": "{{workspace}}, through Claude Code. To create a project, use Linear or connect an API key.",
+      "claudeDescriptionReadOnly": "This description uses Linear formatting that Orca’s editor would change. Edit it in Linear.",
+      "claudeReadOnly": "Claude Code’s Linear connection cannot make changes. Edit or comment on this issue in Linear."
     },
     "jira": {
       "hostTokenStorage": "This token is stored on {{host}}.",
@@ -30771,7 +30779,17 @@
         "projectNotFound": "Project was not found",
         "viewIdRequired": "Custom view ID is required",
         "viewHasNoIssues": "Custom view does not contain issues",
-        "viewHasNoProjects": "Custom view does not contain projects"
+        "viewHasNoProjects": "Custom view does not contain projects",
+        "claudeMissing": "Claude Code is not installed on this host.",
+        "claudeNoServer": "Claude Code has no usable Linear MCP server. Add Linear to Claude Code, then try again.",
+        "claudeSignIn": "Claude Code is not signed in to Linear. Run /mcp in Claude Code to sign in, then try again.",
+        "claudeRefused": "Claude Code’s permission rules refused this Linear request.",
+        "claudeOtherWorkspace": "Claude Code now uses a different Linear workspace. Disconnect Linear, then connect it again.",
+        "claudeUnsupported": "The Linear MCP server in Claude Code does not offer this. Add a Linear API key to use it.",
+        "claudeInvalid": "Orca did not send this to Linear because a value is missing, too long or no longer valid. Refresh, then try again.",
+        "claudeNotApplied": "Linear did not confirm the change, and the issue does not show it. Try again.",
+        "claudeUnconfirmed": "Linear did not answer, so this may have gone through. Check in Linear before you send it again.",
+        "claudeFailed": "Could not read from Linear through Claude Code. Try again."
       },
       "jira": {
         "notConnected": "Not connected to Jira.",

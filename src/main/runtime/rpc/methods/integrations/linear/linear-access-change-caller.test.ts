@@ -6,6 +6,11 @@ import { RpcDispatcher } from '../../../dispatcher'
 import type { RpcDispatchStreamingOptions } from '../../../dispatch/dispatcher-stream-options'
 import { LINEAR_METHODS } from './linear'
 
+const viaClaude = vi.hoisted(() => ({ on: false }))
+vi.mock('../../../../../linear/claude-mcp/claude-linear-source', () => ({
+  claudeLinearWorkspace: async () => (viaClaude.on ? { id: 'ws-1', viaClaude: true } : null)
+}))
+
 const paired = { kind: 'runtime-paired', grants: [] } as const
 const person = [ORCHESTRATION_PERSON_APPROVALS_CLIENT_CAPABILITY]
 const writes = [
@@ -90,4 +95,40 @@ it('refuses Linear access changes only from a CLI calling over a pairing', async
     })
   ).resolves.toMatchObject({ ok: true })
   expect(stored()).toBe(13)
+})
+
+it('writes through Claude’s Linear connection only for a person', async () => {
+  const runtime = {
+    getRuntimeId: () => 'runtime-test',
+    linearCreateIssue: vi.fn(async () => ({ ok: true })),
+    linearUpdateIssue: vi.fn(async () => ({ ok: true })),
+    linearAddIssueComment: vi.fn(async () => ({ ok: true }))
+  }
+  const dispatcher = new RpcDispatcher({
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the dispatcher reads the runtime id; these handlers call only the stubbed methods.
+    runtime: runtime as unknown as OrcaRuntimeService,
+    methods: LINEAR_METHODS
+  })
+  const issueWrites = [
+    ['linear.createIssue', { teamId: 'team-1', title: 'Buy a can' }],
+    ['linear.updateIssue', { id: 'issue-1', updates: { priority: 1 } }],
+    ['linear.addIssueComment', { issueId: 'issue-1', body: 'Done' }]
+  ] as const
+  const { "this host's own orca CLI": localCli, ...people } = allowed
+  const callAll = async (callers: Record<string, RpcDispatchStreamingOptions>, ok: boolean) => {
+    for (const [who, options] of Object.entries(callers)) {
+      for (const [method, params] of issueWrites) {
+        await expect(
+          dispatcher.dispatch({ id: '1', authToken: 'test', method, params }, options),
+          `${who} calling ${method}`
+        ).resolves.toMatchObject({ ok })
+      }
+    }
+  }
+  viaClaude.on = true
+  await callAll({ ...refused, localCli }, false)
+  expect(runtime.linearUpdateIssue).not.toHaveBeenCalled()
+  await callAll(people, true)
+  viaClaude.on = false
+  await callAll({ ...refused, localCli }, true)
 })

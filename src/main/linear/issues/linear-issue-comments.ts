@@ -5,6 +5,8 @@ import type { LinearClient } from '../requests/linear-sdk'
 import type { LinearComment } from '../../../shared/linear/issue-types'
 import { errorMessage } from '../../../shared/errors/error-message'
 import { acquire, release } from '../requests/linear-request-concurrency'
+import { getClaudeLinearComments } from '../claude-mcp/claude-linear-source'
+import { addClaudeLinearComment } from '../claude-mcp/claude-linear-writes'
 import { clearToken } from '../accounts/linear-token-store'
 import { getClients, getPublicFileUrlClient, isAuthError } from '../accounts/linear-account-client'
 import {
@@ -37,7 +39,10 @@ export async function addIssueComment(
 > {
   const entry = (await getClients(workspaceId))[0]
   if (!entry) {
-    return taskProviderFailure('linear.notConnected', 'Not connected to Linear')
+    return (
+      (await addClaudeLinearComment(issueId, body, workspaceId)) ??
+      taskProviderFailure('linear.notConnected', 'Not connected to Linear')
+    )
   }
 
   await acquire()
@@ -260,7 +265,7 @@ export async function getIssueComments(
 ): Promise<LinearComment[]> {
   const entry = (await getClients(workspaceId))[0]
   if (!entry) {
-    return []
+    return getClaudeLinearComments(issueId)
   }
 
   await acquire()

@@ -109,7 +109,7 @@ export function LinearIssueCommentFooter({
       )
       const typed = result as { ok: boolean; id?: string; error?: string }
       if (!typed.ok) {
-        reportFailure(typed.error)
+        reportFailure(typed.error && taskProviderErrorText(typed.error))
         return
       }
       // An edit undone during the send put the posted text back.

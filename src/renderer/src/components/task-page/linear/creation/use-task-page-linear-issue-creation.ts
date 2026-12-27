@@ -44,6 +44,8 @@ export function useTaskPageLinearIssueCreation(
     settleNewLinearIssue
   } = groups.newLinearIssue
   const publication = useRef<{ release: () => void } | null>(null)
+  // One ⌘/Ctrl+Enter in the title reaches two handlers before the submitting state renders.
+  const creating = useRef(false)
   const sourceSettings = linearTaskSourceContext ?? defaultScopeSource(settings)
   const scope = getLinearSourceScope(sourceSettings)
   const sourceKey = useAppStore(() => getLinearSourceScope(sourceSettings).contextKey)
@@ -84,7 +86,7 @@ export function useTaskPageLinearIssueCreation(
       return
     }
     const title = newLinearIssueTitle.trim()
-    if (!title || newLinearIssueSubmitting || newLinearIssueTeamMismatch) {
+    if (!title || creating.current || newLinearIssueSubmitting || newLinearIssueTeamMismatch) {
       return
     }
     const origin = committed.current
@@ -97,6 +99,7 @@ export function useTaskPageLinearIssueCreation(
       committed.current.selection === origin.selection &&
       origin.scope.isCurrentRuntime()
     const attempt = {}
+    creating.current = true
     const submitted = captureNewLinearIssueDraft()
     beginNewLinearIssue(attempt)
     const submitProviderRuntimeContextKey = providerRuntimeContextKey
@@ -174,6 +177,7 @@ export function useTaskPageLinearIssueCreation(
         release()
       }
     } finally {
+      creating.current = false
       settleNewLinearIssue(attempt)
     }
   }, [

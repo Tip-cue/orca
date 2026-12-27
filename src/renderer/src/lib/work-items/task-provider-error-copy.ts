@@ -1,9 +1,60 @@
+import { CLAUDE_LINEAR_ERRORS } from '#shared/linear/claude-linear-errors'
 import type { TaskProviderErrorCode } from '../../../../shared/work-items/task-provider-failure'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { displayIpcErrorMessage } from '../../runtime/errors/ipc-error'
 
 const COPY: Record<TaskProviderErrorCode, () => string> = {
+  'linear.claudeMissing': () =>
+    translate(
+      'taskProviders.errors.linear.claudeMissing',
+      'Claude Code is not installed on this host.'
+    ),
+  'linear.claudeNoServer': () =>
+    translate(
+      'taskProviders.errors.linear.claudeNoServer',
+      'Claude Code has no usable Linear MCP server. Add Linear to Claude Code, then try again.'
+    ),
+  'linear.claudeSignIn': () =>
+    translate(
+      'taskProviders.errors.linear.claudeSignIn',
+      'Claude Code is not signed in to Linear. Run /mcp in Claude Code to sign in, then try again.'
+    ),
+  'linear.claudeRefused': () =>
+    translate(
+      'taskProviders.errors.linear.claudeRefused',
+      'Claude Code’s permission rules refused this Linear request.'
+    ),
+  'linear.claudeOtherWorkspace': () =>
+    translate(
+      'taskProviders.errors.linear.claudeOtherWorkspace',
+      'Claude Code now uses a different Linear workspace. Disconnect Linear, then connect it again.'
+    ),
+  'linear.claudeUnsupported': () =>
+    translate(
+      'taskProviders.errors.linear.claudeUnsupported',
+      'The Linear MCP server in Claude Code does not offer this. Add a Linear API key to use it.'
+    ),
+  'linear.claudeInvalid': () =>
+    translate(
+      'taskProviders.errors.linear.claudeInvalid',
+      'Orca did not send this to Linear because a value is missing, too long or no longer valid. Refresh, then try again.'
+    ),
+  'linear.claudeNotApplied': () =>
+    translate(
+      'taskProviders.errors.linear.claudeNotApplied',
+      'Linear did not confirm the change, and the issue does not show it. Try again.'
+    ),
+  'linear.claudeUnconfirmed': () =>
+    translate(
+      'taskProviders.errors.linear.claudeUnconfirmed',
+      'Linear did not answer, so this may have gone through. Check in Linear before you send it again.'
+    ),
+  'linear.claudeFailed': () =>
+    translate(
+      'taskProviders.errors.linear.claudeFailed',
+      'Could not read from Linear through Claude Code. Try again.'
+    ),
   'linear.issuesLoadFailed': () =>
     translate('taskProviders.linear.issuesLoadFailed', 'Failed to load Linear issues.'),
   'linear.notConnected': () =>
@@ -135,6 +186,16 @@ const COPY: Record<TaskProviderErrorCode, () => string> = {
 }
 
 const LEGACY_CODES: Record<string, TaskProviderErrorCode> = {
+  [CLAUDE_LINEAR_ERRORS['linear.claudeMissing']]: 'linear.claudeMissing',
+  [CLAUDE_LINEAR_ERRORS['linear.claudeNoServer']]: 'linear.claudeNoServer',
+  [CLAUDE_LINEAR_ERRORS['linear.claudeSignIn']]: 'linear.claudeSignIn',
+  [CLAUDE_LINEAR_ERRORS['linear.claudeRefused']]: 'linear.claudeRefused',
+  [CLAUDE_LINEAR_ERRORS['linear.claudeOtherWorkspace']]: 'linear.claudeOtherWorkspace',
+  [CLAUDE_LINEAR_ERRORS['linear.claudeUnsupported']]: 'linear.claudeUnsupported',
+  [CLAUDE_LINEAR_ERRORS['linear.claudeInvalid']]: 'linear.claudeInvalid',
+  [CLAUDE_LINEAR_ERRORS['linear.claudeNotApplied']]: 'linear.claudeNotApplied',
+  [CLAUDE_LINEAR_ERRORS['linear.claudeUnconfirmed']]: 'linear.claudeUnconfirmed',
+  [CLAUDE_LINEAR_ERRORS['linear.claudeFailed']]: 'linear.claudeFailed',
   'Failed to load Linear issues.': 'linear.issuesLoadFailed',
   'Not connected to Linear': 'linear.notConnected',
   'Linear create failed': 'linear.createFailed',

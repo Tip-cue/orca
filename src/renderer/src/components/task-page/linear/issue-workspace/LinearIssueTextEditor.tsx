@@ -7,6 +7,7 @@ import { flushSync } from 'react-dom'
 import { LoaderCircle } from 'lucide-react'
 import { toast } from 'sonner'
 
+import CommentMarkdown from '@/components/comment-markdown/CommentMarkdown'
 import { LinearIssueMarkdownDescriptionEditor } from '@/components/task-page/linear/issue-workspace/LinearIssueMarkdownDescriptionEditor'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { useLatestHandler } from '@/lib/use-latest-handler'
@@ -38,6 +39,9 @@ import {
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { defaultScopeSource } from '@/runtime/hosts/selection/default-creation-host'
+
+// The description editor would turn `>>>` sections into quotes and detach a callout's own icon.
+const EDITOR_WOULD_CHANGE = /^[ \t]*>>>|<!-- linear:/m
 
 type LinearIssueTextEditorProps = {
   issue: LinearIssue
@@ -206,6 +210,17 @@ export function LinearIssueTextEditor({
     density === 'page'
       ? 'text-[28px] font-semibold leading-tight'
       : 'text-[15px] font-semibold leading-tight'
+  const storedDescription = fields !== 'title' && issue.description && (
+    <CommentMarkdown content={issue.description} className="text-[14px] leading-7" />
+  )
+  if (issue.readOnly) {
+    return (
+      <div className="min-w-0 space-y-4">
+        {fields !== 'description' ? <h1 className={titleClass}>{issue.title}</h1> : null}
+        {storedDescription || null}
+      </div>
+    )
+  }
   return (
     <div className="min-w-0">
       {fields !== 'description' ? (
@@ -239,7 +254,17 @@ export function LinearIssueTextEditor({
       ) : null}
 
       {fields !== 'description' ? titleError.hint : null}
-      {fields !== 'title' ? (
+      {issue.viaClaude && storedDescription && EDITOR_WOULD_CHANGE.test(issue.description ?? '') ? (
+        <div className="space-y-2 px-1 pt-4">
+          {storedDescription}
+          <p className="text-xs text-muted-foreground">
+            {t(
+              'taskProviders.linear.claudeDescriptionReadOnly',
+              'This description uses Linear formatting that Orca’s editor would change. Edit it in Linear.'
+            )}
+          </p>
+        </div>
+      ) : fields !== 'title' ? (
         <div className="relative">
           <LinearIssueMarkdownDescriptionEditor
             key={draftKey}

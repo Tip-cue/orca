@@ -1,15 +1,20 @@
 import type { LinearWorkspaceSelection } from '../../../../shared/linear/workspace-types'
+import { connect as connectLinear } from '../../../linear/accounts/linear-account-client'
 import {
-  connect as connectLinear,
+  connectViaClaude,
   disconnect as disconnectLinear,
   getStatus as getLinearStatus,
   selectWorkspace as selectLinearWorkspace,
   testConnection as testLinearConnection
-} from '../../../linear/accounts/linear-account-client'
+} from '../../../linear/claude-mcp/linear-connection'
 
 export class RuntimeLinearConnectionCommands {
   async linearConnect(apiKey: string): ReturnType<typeof connectLinear> {
     return connectLinear(apiKey)
+  }
+
+  async linearConnectViaClaude(): ReturnType<typeof connectLinear> {
+    return connectViaClaude()
   }
 
   async linearDisconnect(workspaceId?: string): Promise<{ ok: true }> {

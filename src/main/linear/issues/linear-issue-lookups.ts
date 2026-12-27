@@ -7,6 +7,7 @@ import type { LinearWorkspaceSelection } from '../../../shared/linear/workspace-
 import { acquire, release } from '../requests/linear-request-concurrency'
 import { clearToken } from '../accounts/linear-token-store'
 import { getClients, isAuthError } from '../accounts/linear-account-client'
+import { getClaudeLinearIssue, searchClaudeLinearIssues } from '../claude-mcp/claude-linear-source'
 import { getRequiredEntry } from './context/issue-context-resolution'
 import { readLinearIssueDetail } from './linear-issue-detail'
 import { getDescriptionImageUrls } from './linear-description-images'
@@ -61,7 +62,7 @@ async function readIssueWithSignal(
 ): Promise<LinearIssue | null> {
   const entries = await getClients(workspaceId, signal)
   if (entries.length === 0) {
-    return null
+    return getClaudeLinearIssue(id)
   }
 
   for (const entry of entries) {
@@ -191,7 +192,7 @@ export async function searchIssues(
 ): Promise<LinearIssue[]> {
   const entries = await getClients(workspaceId)
   if (entries.length === 0) {
-    return []
+    return searchClaudeLinearIssues(query, limit)
   }
 
   const results = await Promise.allSettled(

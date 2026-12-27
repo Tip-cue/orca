@@ -11,8 +11,14 @@ export type LinearWorkspace = LinearViewer & {
   id: string
   organizationId: string
   isLegacy?: true
+  /** Reached through the Linear MCP server in this host's Claude Code: no key in Orca. */
+  viaClaude?: true
+  /** That server offers no way to change issues. */
+  readOnly?: true
   credentialRevision?: number
 }
+
+export type LinearConnectArgs = { apiKey: string } | { viaClaude: true }
 
 export type LinearWorkspaceSelection = (string & {}) | 'all'
 export type LinearConcreteWorkspaceId = string
@@ -101,4 +107,6 @@ export type LinearTeam = {
   name: string
   key: string
   url?: string
+  /** Its connection cannot create issues. */
+  readOnly?: true
 }

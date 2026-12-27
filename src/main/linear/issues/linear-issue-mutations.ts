@@ -3,6 +3,10 @@ import type { LinearClient } from '../requests/linear-sdk'
 import type { LinearIssueUpdate } from '../../../shared/work-items/issue-mutation-types'
 import { errorMessage } from '../../../shared/errors/error-message'
 import { acquire, release } from '../requests/linear-request-concurrency'
+import {
+  createClaudeLinearIssue,
+  updateClaudeLinearIssue
+} from '../claude-mcp/claude-linear-writes'
 import { clearToken } from '../accounts/linear-token-store'
 import { getClients, isAuthError } from '../accounts/linear-account-client'
 import {
@@ -40,7 +44,10 @@ export async function createIssue(
 > {
   const entry = (await getClients(workspaceId))[0]
   if (!entry) {
-    return taskProviderFailure('linear.notConnected', 'Not connected to Linear')
+    return (
+      (await createClaudeLinearIssue({ ...options, teamId, title, description }, workspaceId)) ??
+      taskProviderFailure('linear.notConnected', 'Not connected to Linear')
+    )
   }
 
   await acquire()
@@ -184,7 +191,10 @@ export async function updateIssue(
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const entry = (await getClients(workspaceId))[0]
   if (!entry) {
-    return taskProviderFailure('linear.notConnected', 'Not connected to Linear')
+    return (
+      (await updateClaudeLinearIssue(id, updates, workspaceId)) ??
+      taskProviderFailure('linear.notConnected', 'Not connected to Linear')
+    )
   }
 
   await acquire()

@@ -202,6 +202,11 @@ async function syncLinearWorktreeStatus(
       })
     }
 
+    // Claude's connection writes only what the user changes on the issue itself.
+    if (issue.viaClaude) {
+      return skipped(result)
+    }
+
     const workspaceId = linkedWorkspaceId ?? issue.workspaceId
     const states = await deps.teamStates(settings, issue.team.id, workspaceId)
     const matches = matchingWorkflowStates(states, args.targetStatus)

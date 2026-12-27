@@ -5,6 +5,7 @@ import { useRef } from 'react'
 import { RailPagePrimaryButton, RailPageRefreshButton } from '@/components/rail-page/RailPageHeader'
 import { RailPageSearch } from '@/components/rail-page/RailPageSearch'
 import { RailPageViews } from '@/components/rail-page/RailPageToolbar'
+import { ClaudeLinearNotice } from './ClaudeConnection'
 import { TaskPageListBands, type TaskPageListBandsGroups } from '../ListBands'
 import { useAppStore } from '@/store/index'
 import { Plus, Search, X } from 'lucide-react'
@@ -34,6 +35,7 @@ export function TaskPageLinearFilters({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const { settings } = groups.taskPage
+  const { selectedLinearWorkspace } = groups.accountScope
   const { linearModeOptions } = groups.listOptions
   const { linearTaskSourceContext } = groups.sourceHosts
   const { linearLoading, linearSearchInput, setLinearSearchInput, setAppliedLinearSearch } =
@@ -76,6 +78,9 @@ export function TaskPageLinearFilters({
   const { setTaskResumeState } = appStoreActions
   const inputRef = useRef<HTMLInputElement>(null)
   const issueMode = linearMode === 'issues' || linearMode === 'in-orca'
+  const newProjectRefused = Boolean(
+    linearMode === 'projects' && !selectedLinearProject && selectedLinearWorkspace?.viaClaude
+  )
   const busy = issueMode
     ? linearLoading
     : linearMode === 'projects'
@@ -110,7 +115,7 @@ export function TaskPageLinearFilters({
       <RailPagePrimaryButton
         icon={<Plus className="size-3.5" />}
         label={t('common.new', 'New')}
-        disabled={availableTeams.length === 0}
+        disabled={availableTeams.length === 0 || availableTeams[0].readOnly || newProjectRefused}
         aria-label={
           linearMode === 'projects' && !selectedLinearProject
             ? t('auto.components.TaskPage.1361275ec3', 'New Linear project')
@@ -280,7 +285,19 @@ export function TaskPageLinearFilters({
               {search}
             </>
           }
-          notices={pills}
+          notices={
+            selectedLinearWorkspace?.viaClaude ? (
+              <>
+                <ClaudeLinearNotice
+                  workspace={selectedLinearWorkspace.organizationName}
+                  newProjectRefused={newProjectRefused}
+                />
+                {pills}
+              </>
+            ) : (
+              pills
+            )
+          }
         />
       )}
     />

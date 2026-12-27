@@ -16,9 +16,10 @@ export const LinearLabelIds = lazyZodSchema(() =>
 )
 
 export const Connect = lazyZodSchema(() =>
-  z.object({
-    apiKey: requiredString('Invalid API key')
-  })
+  z.union([
+    z.object({ viaClaude: z.literal(true) }),
+    z.object({ apiKey: requiredString('Invalid API key') })
+  ])
 )
 
 export const WorkspaceSelection = lazyZodSchema(() =>

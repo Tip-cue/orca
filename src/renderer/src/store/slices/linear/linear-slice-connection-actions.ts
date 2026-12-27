@@ -73,10 +73,10 @@ export function createLinearConnectionActions(
         return { ok: false as const, error: error instanceof Error ? error.message : 'Test failed' }
       }
     },
-    connectLinear: async (scope, apiKey) => {
+    connectLinear: async (scope, access) => {
       const { current } = begin(scope)
       try {
-        const result = await linearConnect(scope.settings, apiKey)
+        const result = await linearConnect(scope.settings, access)
         if (current()) {
           if (result.ok) {
             acknowledgeLinearAccount(set, get, scope, result.viewer, result.workspace)

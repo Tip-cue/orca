@@ -8,6 +8,7 @@ type LinearMethodBag = Record<string, (...values: unknown[]) => unknown>
 
 const LINEAR_COMMAND_GROUPS = {
   linearConnect: 'connection',
+  linearConnectViaClaude: 'connection',
   linearDisconnect: 'connection',
   linearSelectWorkspace: 'connection',
   linearStatus: 'connection',
