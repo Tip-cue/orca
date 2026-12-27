@@ -5,6 +5,7 @@ import { cn } from '@/lib/class-names'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { useTranslate } from '@/i18n/use-translate'
 import { taskProviderErrorMessage } from '@/lib/work-items/task-provider-error-copy'
+import { openLinearSettings } from '@/components/integrations/task-trackers/open-linear-settings'
 import { appStoreActions } from '@/store/actions'
 
 /** Offers the Linear MCP server already set up in Claude Code, in place of an API key. */
@@ -78,6 +79,9 @@ export function ClaudeLinearNotice({
               workspace
             })}
       </span>
+      <Button variant="link" size="inlineText" onClick={openLinearSettings}>
+        {t('taskProviders.linear.changeConnection', 'Change in Settings')}
+      </Button>
     </div>
   )
 }

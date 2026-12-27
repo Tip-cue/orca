@@ -75,7 +75,7 @@ export function TaskPageLinearFilters({
     setNewLinearIssueTeamId,
     setNewLinearIssueProjectId
   } = groups.newLinearIssue
-  const { setTaskResumeState } = appStoreActions
+  const { setTaskResumeState, checkLinearConnection } = appStoreActions
   const inputRef = useRef<HTMLInputElement>(null)
   const issueMode = linearMode === 'issues' || linearMode === 'in-orca'
   const newProjectRefused = Boolean(
@@ -110,7 +110,11 @@ export function TaskPageLinearFilters({
       <RailPageRefreshButton
         label={t('auto.components.TaskPage.8964184a8b', 'Refresh Linear')}
         busy={busy}
-        onRefresh={() => setLinearRefreshNonce((n) => n + 1)}
+        onRefresh={() => {
+          // The connection may have been changed from another device.
+          void checkLinearConnection(true)
+          setLinearRefreshNonce((n) => n + 1)
+        }}
       />
       <RailPagePrimaryButton
         icon={<Plus className="size-3.5" />}

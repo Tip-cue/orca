@@ -12,7 +12,8 @@ import type {
 import { clampLinearIssueListLimit } from '../../../shared/linear/issue-read-limits'
 import { acquire, release } from '../requests/linear-request-concurrency'
 import { clearToken } from '../accounts/linear-token-store'
-import { getClients, isAuthError } from '../accounts/linear-account-client'
+import { isAuthError } from '../accounts/linear-account-client'
+import { getChosenClients } from '../accounts/linear-connection-choice'
 import {
   CUSTOM_VIEW_ISSUES_QUERY,
   CUSTOM_VIEW_PROJECTS_QUERY,
@@ -83,15 +84,15 @@ export async function getCustomView(
   if (!id) {
     throw new Error('Custom view ID is required')
   }
+  // Chosen before sharing a request, so a read started on the other connection is never joined.
+  const entry = (await getChosenClients(concreteWorkspaceId))[0]
+  if (!entry) {
+    return getClaudeLinearView(id, model)
+  }
   const key = `getCustomView:${concreteWorkspaceId}:${model}:${id}`
   return coalesce(
     key,
     async () => {
-      const entries = await getClients(concreteWorkspaceId)
-      const entry = entries[0]
-      if (!entry) {
-        return getClaudeLinearView(id, model)
-      }
       await acquire()
       try {
         const result = await entry.client.client.rawRequest<

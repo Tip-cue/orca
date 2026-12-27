@@ -11,6 +11,7 @@ import { errorMessage } from '../../../shared/errors/error-message'
 import { acquire, release } from '../requests/linear-request-concurrency'
 import { clearToken } from '../accounts/linear-token-store'
 import { getClients, isAuthError } from '../accounts/linear-account-client'
+import { getChosenClients } from '../accounts/linear-connection-choice'
 import {
   getClaudeLinearTeamLabels,
   getClaudeLinearTeamMembers,
@@ -27,7 +28,7 @@ import {
 export async function listTeams(
   workspaceId?: LinearWorkspaceSelection | null
 ): Promise<LinearTeam[]> {
-  const entries = await getClients(workspaceId)
+  const entries = await getChosenClients(workspaceId)
   if (entries.length === 0) {
     return listClaudeLinearTeams()
   }
@@ -127,7 +128,7 @@ async function readTeamResource<T>(
   signal?: AbortSignal,
   viaClaude?: (teamId: string) => Promise<T[]>
 ): Promise<T[]> {
-  const entry = (await getClients(workspaceId, signal))[0]
+  const entry = (await (viaClaude ? getChosenClients : getClients)(workspaceId, signal))[0]
   if (!entry) {
     return viaClaude ? viaClaude(teamId) : []
   }

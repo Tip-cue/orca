@@ -1,3 +1,4 @@
+import type { LinearConnectionChoice } from '#shared/linear/connection-choice'
 import type { LinearIssue } from '../../../../shared/linear/issue-types'
 import type {
   LinearCustomViewModel,
@@ -77,6 +78,7 @@ export async function linearCreateProject(
     priority?: number
     startDate?: string
     targetDate?: string
+    begunUnder?: LinearConnectionChoice
   }
 ): Promise<LinearCreateProjectResult> {
   const target = getLinearRuntimeTarget(settings)

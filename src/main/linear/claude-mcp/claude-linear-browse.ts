@@ -313,6 +313,7 @@ export function listClaudeLinearTeams(): Promise<LinearTeam[]> {
                 key,
                 workspaceId: workspace.id,
                 workspaceName: workspace.organizationName,
+                viaClaude: true as const,
                 ...(workspace.readOnly ? { readOnly: true as const } : {}),
                 url:
                   buildLinearTeamUrl({

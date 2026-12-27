@@ -54,7 +54,7 @@ export function LinearStateCell({
       const scope = getLinearSourceScope(providerSettings)
       setPending(true)
       void writeLinearIssue(issue, { state: nextState }, providerSettings, () =>
-        linearUpdateIssue(providerSettings, issue.id, { stateId }, issue.workspaceId)
+        linearUpdateIssue(providerSettings, issue, { stateId })
       )
         .then((result) => {
           if (reqId !== reqRef.current) {

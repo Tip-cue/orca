@@ -137,6 +137,7 @@ export function LinearIssueActivity({
         <LinearIssueCommentFooter
           issueId={issue.id}
           workspaceId={issue.workspaceId}
+          viaClaude={issue.viaClaude}
           onCommentAdded={onCommentAdded}
           variant="linear-page"
           sourceContext={sourceContext}

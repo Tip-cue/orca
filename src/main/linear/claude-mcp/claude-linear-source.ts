@@ -12,6 +12,7 @@ import { replaceCredentialMetadataFile } from '../../credentials/credential-file
 import { ensureOrcaUserDir, orcaUserDir } from '../../credentials/orca-user-directory'
 import { normalizeWorkspace } from '../accounts/linear-workspace-record'
 import { getStatus } from '../accounts/linear-account-client'
+import { linearConnectionChoice } from '../accounts/linear-connection-choice'
 import type { LinearListFilter } from '../issues/linear-issue-listing'
 import {
   claudeLinearIssueFilter,
@@ -56,9 +57,10 @@ export async function clearClaudeLinearChoice(): Promise<void> {
   await rm(choicePath(), { force: true })
 }
 
-/** The chosen workspace, or null when the user did not opt in or an API key or login is connected. */
+/** The workspace read through Claude, or null when the user did not opt in or a key or login is used. */
 export async function claudeLinearWorkspace(): Promise<LinearWorkspace | null> {
-  if ((await getStatus()).connected) {
+  const choice = await linearConnectionChoice()
+  if (choice === 'apiKey' || (choice === null && (await getStatus()).connected)) {
     return null
   }
   try {
@@ -144,9 +146,15 @@ export function readClaudeLinearIssuePages(
   )
 }
 
-export function getClaudeLinearIssue(id: string): Promise<LinearIssue | null> {
-  return readThroughClaude<LinearIssue | null>(null, (call, workspace) =>
-    readClaudeLinearIssue(call, workspace, id)
+export function getClaudeLinearIssue(
+  id: string,
+  workspaceId?: string | null
+): Promise<LinearIssue | null> {
+  return readThroughClaude<LinearIssue | null>(null, async (call, workspace) =>
+    // An issue key such as ENG-1 can exist in this workspace too.
+    workspaceId && workspaceId !== 'all' && workspaceId !== workspace.id
+      ? null
+      : readClaudeLinearIssue(call, workspace, id)
   )
 }
 

@@ -8,7 +8,7 @@ const COPY: Record<TaskProviderErrorCode, () => string> = {
   'linear.claudeMissing': () =>
     translate(
       'taskProviders.errors.linear.claudeMissing',
-      'Claude Code is not installed on this host.'
+      'Claude Code is not installed on this host. Install it, add Linear to it, then check again.'
     ),
   'linear.claudeNoServer': () =>
     translate(
@@ -28,7 +28,7 @@ const COPY: Record<TaskProviderErrorCode, () => string> = {
   'linear.claudeOtherWorkspace': () =>
     translate(
       'taskProviders.errors.linear.claudeOtherWorkspace',
-      'Claude Code now uses a different Linear workspace. Disconnect Linear, then connect it again.'
+      'Claude Code now uses a different Linear workspace. Check the connection again in Settings > Integrations > Linear to use it.'
     ),
   'linear.claudeUnsupported': () =>
     translate(
@@ -59,6 +59,16 @@ const COPY: Record<TaskProviderErrorCode, () => string> = {
     translate('taskProviders.linear.issuesLoadFailed', 'Failed to load Linear issues.'),
   'linear.notConnected': () =>
     translate('taskProviders.errors.linear.notConnected', 'Not connected to Linear'),
+  'linear.connectionChanged': () =>
+    translate(
+      'taskProviders.errors.linear.connectionChanged',
+      'The Linear connection changed after you opened this, so nothing was sent. Refresh Tasks, then try again.'
+    ),
+  'linear.otherConnectionPicked': () =>
+    translate(
+      'taskProviders.errors.linear.otherConnectionPicked',
+      'Orca is set to connect to Linear another way. Change it in Settings > Integrations > Linear.'
+    ),
   'linear.createFailed': () =>
     translate('taskProviders.errors.linear.createFailed', 'Linear create failed'),
   'linear.createdButUnavailable': () =>
@@ -198,6 +208,10 @@ const LEGACY_CODES: Record<string, TaskProviderErrorCode> = {
   [CLAUDE_LINEAR_ERRORS['linear.claudeFailed']]: 'linear.claudeFailed',
   'Failed to load Linear issues.': 'linear.issuesLoadFailed',
   'Not connected to Linear': 'linear.notConnected',
+  'The Linear connection changed after you opened this, so nothing was sent. Refresh Tasks, then try again.':
+    'linear.connectionChanged',
+  'Orca is set to connect to Linear another way. Change it in Settings > Integrations > Linear.':
+    'linear.otherConnectionPicked',
   'Linear create failed': 'linear.createFailed',
   'Issue was created but could not be retrieved': 'linear.createdButUnavailable',
   'Linear update failed': 'linear.updateFailed',

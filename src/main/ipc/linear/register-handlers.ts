@@ -1,12 +1,15 @@
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
-import { connect } from '../../linear/accounts/linear-account-client'
+import { isLinearConnectionChoice } from '#shared/linear/connection-choice'
 import {
+  chooseConnection,
   connectViaClaude,
   disconnect,
   getStatus,
+  refuseKeyUnderClaude,
   selectWorkspace,
   testConnection
 } from '../../linear/claude-mcp/linear-connection'
+import { connect } from '../../linear/accounts/linear-account-client'
 import type { LinearConnectArgs } from '#shared/linear/workspace-types'
 import { _resetPreflightCache } from '../../preflight/agent-detection'
 import { normalizeWorkspaceId, normalizeWorkspaceSelection } from './ipc-args'
@@ -23,11 +26,20 @@ export function registerLinearHandlers(ipc: IpcHandleRegistrar): void {
     if (typeof args?.apiKey !== 'string' || !args.apiKey.trim()) {
       return { ok: false, error: 'Invalid API key' }
     }
-    const result = await connect(args.apiKey.trim())
+    const result = (await refuseKeyUnderClaude()) ?? (await connect(args.apiKey.trim()))
     if (result.ok) {
       _resetPreflightCache()
     }
     return result
+  })
+
+  ipc.handle('linear:chooseConnection', async (_event, args: { choice: unknown }) => {
+    if (!isLinearConnectionChoice(args?.choice)) {
+      throw new Error('Invalid Linear connection')
+    }
+    const status = await chooseConnection(args.choice)
+    _resetPreflightCache()
+    return status
   })
 
   ipc.handle('linear:disconnect', async (_event, args?: { workspaceId?: string }) => {

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { LINEAR_CONNECTION_CHOICES } from '../../linear/connection-choice'
 import { OptionalString, requiredString } from '../rpc-param-primitives'
 
 export const LinearPriority = lazyZodSchema(() => z.number().int().min(0).max(4).optional())
@@ -20,6 +21,7 @@ export const CreateProject = lazyZodSchema(() =>
     labelIds: LinearLabelIds,
     priority: LinearPriority,
     startDate: OptionalString,
-    targetDate: OptionalString
+    targetDate: OptionalString,
+    begunUnder: z.enum(LINEAR_CONNECTION_CHOICES).optional()
   })
 )

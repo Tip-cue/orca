@@ -1,3 +1,4 @@
+import { linearConnectionOf } from '#shared/linear/connection-choice'
 import { useStatusAnnouncement } from '@/hooks/use-status-announcement'
 import { useRequiredField } from '@/components/ui/field-error'
 import { observeLinearIssueRead } from '@/store/slices/linear/linear-issue-read-lifecycle'
@@ -135,7 +136,8 @@ export function LinearIssueSubIssues({
       teamId: issue.team.id,
       title: trimmed,
       workspaceId: issue.workspaceId,
-      projectId: issue.project?.id ?? null
+      projectId: issue.project?.id ?? null,
+      begunUnder: linearConnectionOf(issue)
     })
       .then((result) => {
         if (!mountedRef.current) {

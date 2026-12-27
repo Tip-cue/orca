@@ -9,6 +9,8 @@ import { getClaudeLinearComments } from '../claude-mcp/claude-linear-source'
 import { addClaudeLinearComment } from '../claude-mcp/claude-linear-writes'
 import { clearToken } from '../accounts/linear-token-store'
 import { getClients, getPublicFileUrlClient, isAuthError } from '../accounts/linear-account-client'
+import { getChosenClients, refuseChangedConnection } from '../accounts/linear-connection-choice'
+import type { LinearConnectionChoice } from '#shared/linear/connection-choice'
 import {
   ATTACHMENT_BY_UUID_QUERY,
   COMMENT_BY_UUID_QUERY,
@@ -32,12 +34,16 @@ export async function addIssueComment(
   issueId: string,
   body: string,
   workspaceId?: string | null,
-  options?: { id?: string; parentId?: string | null }
+  options?: { id?: string; parentId?: string | null; begunUnder?: LinearConnectionChoice }
 ): Promise<
   | { ok: true; id: string; url?: string | null; parentId?: string | null }
   | { ok: false; error: string }
 > {
-  const entry = (await getClients(workspaceId))[0]
+  const entry = (await getChosenClients(workspaceId))[0]
+  const refused = refuseChangedConnection(entry, options?.begunUnder)
+  if (refused) {
+    return refused
+  }
   if (!entry) {
     return (
       (await addClaudeLinearComment(issueId, body, workspaceId)) ??
@@ -263,7 +269,7 @@ export async function getIssueComments(
   issueId: string,
   workspaceId?: string | null
 ): Promise<LinearComment[]> {
-  const entry = (await getClients(workspaceId))[0]
+  const entry = (await getChosenClients(workspaceId))[0]
   if (!entry) {
     return getClaudeLinearComments(issueId)
   }

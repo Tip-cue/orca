@@ -14,11 +14,8 @@ import { errorMessage } from '../../../shared/errors/error-message'
 import { chromiumNetError } from '../../network/chromium-net-error'
 import { acquire, release } from '../requests/linear-request-concurrency'
 import { clearToken } from '../accounts/linear-token-store'
-import {
-  getClients,
-  isAuthError,
-  type LinearClientForWorkspace
-} from '../accounts/linear-account-client'
+import { isAuthError, type LinearClientForWorkspace } from '../accounts/linear-account-client'
+import { getChosenClients } from '../accounts/linear-connection-choice'
 import type {
   LinearIssueConnectionLoader,
   LinearIssueListOptions,
@@ -255,7 +252,7 @@ export async function listIssues(
       'Linear attribute filters require a concrete workspace; "all" workspaces is not supported.'
     )
   }
-  const entries = await getClients(workspaceId, options?.signal)
+  const entries = await getChosenClients(workspaceId, options?.signal)
   if (entries.length === 0) {
     return listClaudeLinearIssues(filter, effectiveLimit, {
       attributeFilter,

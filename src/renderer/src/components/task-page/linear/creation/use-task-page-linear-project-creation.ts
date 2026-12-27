@@ -51,6 +51,7 @@ export function useTaskPageLinearProjectCreation(
     newLinearProjectSubmitting,
     setNewLinearProjectSubmitting,
     newLinearProjectTargetTeam,
+    newLinearProjectBegunUnder,
     discardNewLinearProjectDraft
   } = groups.newLinearProject
   const handleCreateNewLinearProject = useCallback(async (): Promise<void> => {
@@ -76,7 +77,8 @@ export function useTaskPageLinearProjectCreation(
           labelIds: newLinearProjectLabelIds.length > 0 ? newLinearProjectLabelIds : undefined,
           priority: newLinearProjectPriority,
           startDate: newLinearProjectStartDate || undefined,
-          targetDate: newLinearProjectTargetDate || undefined
+          targetDate: newLinearProjectTargetDate || undefined,
+          begunUnder: newLinearProjectBegunUnder
         }
       )
       if (!result.ok) {
@@ -141,6 +143,7 @@ export function useTaskPageLinearProjectCreation(
     newLinearProjectSubmitting,
     newLinearProjectTargetDate,
     newLinearProjectTargetTeam,
+    newLinearProjectBegunUnder,
     openLinearProjectContext,
     linearTaskSourceContext,
     settings,

@@ -72,6 +72,13 @@ export function closeClaudeLinearSession(): void {
   )
 }
 
+/** The next call starts a fresh process, while calls already sent on this one finish. */
+export function renewClaudeLinearSession(): void {
+  const stale = session
+  session = null
+  void stale?.then(retire, () => undefined)
+}
+
 /** Runs reads on one warm Claude Code process. No prompt is ever sent, so no model turn is spent. */
 export async function withClaudeLinear<T>(
   read: (

@@ -152,6 +152,17 @@ export function linearTeamsCacheKey(
   return `${workspaceId ?? 'default'}::teams`
 }
 
+/** The list once `added` is connected; Claude's connection holds one workspace and never sits beside keys. */
+export function linearWorkspacesWith(
+  previous: readonly LinearWorkspace[] = [],
+  added: LinearWorkspace
+): LinearWorkspace[] {
+  return [
+    ...(added.viaClaude ? [] : previous.filter((item) => item.id !== added.id && !item.viaClaude)),
+    added
+  ]
+}
+
 function linearWorkspaceSignature(workspace: LinearWorkspace): string {
   return [
     workspace.id,
@@ -169,6 +180,7 @@ function linearWorkspaceSignature(workspace: LinearWorkspace): string {
 export function linearStatusScopeSignature(status: LinearConnectionStatus): string {
   return JSON.stringify({
     connected: status.connected,
+    connectionChoice: status.connectionChoice,
     credentialError: status.credentialError ?? null,
     activeWorkspaceId: status.activeWorkspaceId ?? null,
     selectedWorkspaceId: getSelectedWorkspaceId(status),

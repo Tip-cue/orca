@@ -9,6 +9,8 @@ import {
 } from '../claude-mcp/claude-linear-writes'
 import { clearToken } from '../accounts/linear-token-store'
 import { getClients, isAuthError } from '../accounts/linear-account-client'
+import { getChosenClients, refuseChangedConnection } from '../accounts/linear-connection-choice'
+import type { LinearConnectionChoice } from '#shared/linear/connection-choice'
 import {
   ISSUE_BY_UUID_QUERY,
   type LinearIssueByUuidResponse,
@@ -37,12 +39,17 @@ export async function createIssue(
     dueDate?: string | null
     assigneeId?: string | null
     labelIds?: string[]
-  }
+  },
+  begunUnder?: LinearConnectionChoice
 ): Promise<
   | { ok: true; id: string; identifier: string; title: string; url: string }
   | { ok: false; error: string }
 > {
-  const entry = (await getClients(workspaceId))[0]
+  const entry = (await getChosenClients(workspaceId))[0]
+  const refused = refuseChangedConnection(entry, begunUnder)
+  if (refused) {
+    return refused
+  }
   if (!entry) {
     return (
       (await createClaudeLinearIssue({ ...options, teamId, title, description }, workspaceId)) ??
@@ -187,9 +194,14 @@ function linearLabelChange({
 export async function updateIssue(
   id: string,
   updates: LinearIssueUpdate,
-  workspaceId?: string | null
+  workspaceId?: string | null,
+  begunUnder?: LinearConnectionChoice
 ): Promise<{ ok: true } | { ok: false; error: string }> {
-  const entry = (await getClients(workspaceId))[0]
+  const entry = (await getChosenClients(workspaceId))[0]
+  const refused = refuseChangedConnection(entry, begunUnder)
+  if (refused) {
+    return refused
+  }
   if (!entry) {
     return (
       (await updateClaudeLinearIssue(id, updates, workspaceId)) ??

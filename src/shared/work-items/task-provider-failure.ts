@@ -4,6 +4,8 @@ export type TaskProviderErrorCode =
   | ClaudeLinearErrorCode
   | 'linear.issuesLoadFailed'
   | 'linear.notConnected'
+  | 'linear.connectionChanged'
+  | 'linear.otherConnectionPicked'
   | 'linear.createFailed'
   | 'linear.createdButUnavailable'
   | 'linear.updateFailed'

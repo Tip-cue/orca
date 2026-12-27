@@ -31,12 +31,14 @@ const unsentComments = new Map<string, { text: string; send?: CommentSend }>()
 export function LinearIssueCommentFooter({
   issueId,
   workspaceId,
+  viaClaude,
   onCommentAdded,
   variant = 'compact',
   sourceContext
 }: {
   issueId: string
-  workspaceId?: string | null
+  workspaceId?: string
+  viaClaude?: true
   onCommentAdded: (comment: LinearLocalComment) => void
   variant?: 'compact' | 'linear-page'
   sourceContext?: TaskSourceContext | null
@@ -103,9 +105,8 @@ export function LinearIssueCommentFooter({
     try {
       const result = await linearAddIssueComment(
         providerSettings,
-        issueId,
-        bodyState.body,
-        workspaceId
+        { id: issueId, workspaceId, viaClaude },
+        bodyState.body
       )
       const typed = result as { ok: boolean; id?: string; error?: string }
       if (!typed.ok) {
@@ -133,7 +134,7 @@ export function LinearIssueCommentFooter({
         setSubmitting(false)
       }
     }
-  }, [body, issueId, onCommentAdded, providerSettings, workspaceId])
+  }, [body, issueId, onCommentAdded, providerSettings, viaClaude, workspaceId])
   const field = useCommentField(body)
 
   const handleKeyDown = useCallback(

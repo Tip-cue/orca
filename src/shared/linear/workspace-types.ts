@@ -1,3 +1,4 @@
+import type { LinearConnectionChoice } from './connection-choice'
 import type { SecretAtRestProtection } from '../secure-storage/secret-at-rest-protection'
 export type LinearViewer = {
   displayName: string
@@ -46,6 +47,8 @@ export type LinearConnectionStatus = {
   credentialError?: string
   // Plaintext means some tokens are unsealed; absent from older hosts means unknown, never sealed.
   credentialProtection?: SecretAtRestProtection | null
+  // Null means never picked; absent means the host is too old to offer the choice.
+  connectionChoice?: LinearConnectionChoice | null
 }
 
 /** Key only fields changing Linear read results; full linearStatusScopeSignature also hashes viewer/workspace metadata and churns on irrelevant edits. */
@@ -70,9 +73,12 @@ export function linearWorkspaceScopeSignature(
     viewerOrganizationUrlKey: status.viewer?.organizationUrlKey ?? null,
     workspaces: (status.workspaces ?? [])
       .map((workspace) =>
-        [workspace.id, workspace.organizationUrlKey ?? '', workspace.credentialRevision ?? 0].join(
-          '\u001f'
-        )
+        [
+          workspace.id,
+          workspace.organizationUrlKey ?? '',
+          workspace.credentialRevision ?? 0,
+          workspace.viaClaude ? 'claude' : ''
+        ].join('\u001f')
       )
       .sort()
   })
@@ -107,6 +113,7 @@ export type LinearTeam = {
   name: string
   key: string
   url?: string
+  viaClaude?: true
   /** Its connection cannot create issues. */
   readOnly?: true
 }

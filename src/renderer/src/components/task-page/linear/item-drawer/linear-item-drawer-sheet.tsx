@@ -239,6 +239,7 @@ export function renderLinearItemDrawerSheet(
               key={displayed.id}
               issueId={displayed.id}
               workspaceId={displayed.workspaceId}
+              viaClaude={displayed.viaClaude}
               onCommentAdded={handleCommentAdded}
               sourceContext={sourceContext}
             />
