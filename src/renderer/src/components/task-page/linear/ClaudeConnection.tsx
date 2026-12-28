@@ -5,6 +5,7 @@ import { cn } from '@/lib/class-names'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { useTranslate } from '@/i18n/use-translate'
 import { taskProviderErrorMessage } from '@/lib/work-items/task-provider-error-copy'
+import type { TaskSourceContext } from '#shared/work-items/task-source-context'
 import { openLinearSettings } from '@/components/integrations/task-trackers/open-linear-settings'
 import { appStoreActions } from '@/store/actions'
 
@@ -59,10 +60,12 @@ export function ClaudeLinearConnect({
 
 export function ClaudeLinearNotice({
   workspace,
-  newProjectRefused
+  newProjectRefused,
+  sourceContext
 }: {
   workspace: string
   newProjectRefused: boolean
+  sourceContext: TaskSourceContext | null | undefined
 }): React.JSX.Element {
   const t = useTranslate()
   return (
@@ -79,7 +82,7 @@ export function ClaudeLinearNotice({
               workspace
             })}
       </span>
-      <Button variant="link" size="inlineText" onClick={openLinearSettings}>
+      <Button variant="link" size="inlineText" onClick={() => openLinearSettings(sourceContext)}>
         {t('taskProviders.linear.changeConnection', 'Change in Settings')}
       </Button>
     </div>

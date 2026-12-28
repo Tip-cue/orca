@@ -15,12 +15,7 @@ export function linearConnectionOf(item: { viaClaude?: true }): LinearConnection
 
 /** The connection a status describes; null when nothing is connected and none was picked. */
 export function linearStatusConnection(
-  status: Pick<LinearConnectionStatus, 'connected' | 'workspaces' | 'connectionChoice'>
+  status: Pick<LinearConnectionStatus, 'connected' | 'connectionChoice'>
 ): LinearConnectionChoice | null {
-  const [workspace] = status.workspaces ?? []
-  return workspace
-    ? linearConnectionOf(workspace)
-    : status.connected
-      ? 'apiKey'
-      : (status.connectionChoice ?? null)
+  return status.connectionChoice ?? (status.connected ? 'apiKey' : null)
 }

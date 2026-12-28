@@ -295,6 +295,7 @@ export function TaskPageLinearFilters({
                 <ClaudeLinearNotice
                   workspace={selectedLinearWorkspace.organizationName}
                   newProjectRefused={newProjectRefused}
+                  sourceContext={linearTaskSourceContext}
                 />
                 {pills}
               </>

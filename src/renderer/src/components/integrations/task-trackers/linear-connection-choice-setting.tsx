@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { AlertCircle, CheckCircle2, LoaderCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SettingsSegmentedControl } from '@/components/settings/form-controls/SettingsSegmentedControl'
+import { useMountedRef } from '@/hooks/useMountedRef'
 import { useTranslate } from '@/i18n/use-translate'
 import { taskProviderErrorMessage } from '@/lib/work-items/task-provider-error-copy'
 import { errorMessage } from '#shared/errors/error-message'
@@ -12,17 +13,19 @@ import {
 } from '#shared/linear/connection-choice'
 import type { LinearCardConnection } from './integration-card-connection'
 
-export type ClaudeLinearCheck = {
-  state: 'checking' | 'ok' | 'error'
-  error?: string
-  again: () => void
-}
+type CheckResult = { state: 'checking' | 'ok' | 'error'; error?: string }
 
-/** Whether the Claude connection the user picked answers now; null while it is not the picked one. */
-export function useClaudeLinearCheck(connection: LinearCardConnection): ClaudeLinearCheck | null {
+export type ClaudeLinearCheck = CheckResult & { again: () => void }
+
+/** Checks the saved workspace by itself, but connects only when the user clicks. */
+export function useClaudeLinearCheck(connection: LinearCardConnection): {
+  claudeCheck: ClaudeLinearCheck | null
+  connectViaClaude: () => void
+} {
   const { status, hostKey, checking, writeBlockedNote } = connection
   const picked = status.connectionChoice === 'claude' && !checking && writeBlockedNote === null
-  const [result, setResult] = useState<Omit<ClaudeLinearCheck, 'again'>>({ state: 'checking' })
+  const workspaceId = status.workspaces?.[0]?.id
+  const [result, setResult] = useState<CheckResult | null>(null)
   const latest = useRef(0)
 
   const run = async (check: () => Promise<{ ok: boolean; error?: string }>): Promise<void> => {
@@ -35,31 +38,55 @@ export function useClaudeLinearCheck(connection: LinearCardConnection): ClaudeLi
       )
     }
   }
-  const checkOnOpen = useRef(() => {})
+  const test = useRef((_workspaceId: string) => {})
   useEffect(() => {
-    const workspaceId = status.workspaces?.[0]?.id
-    checkOnOpen.current = () =>
-      void run(() => (workspaceId ? connection.test(workspaceId) : connection.connectViaClaude()))
+    test.current = (id) => void run(() => connection.test(id))
   })
   useEffect(() => {
-    if (picked) {
-      checkOnOpen.current()
+    if (!picked) {
+      return
+    }
+    if (workspaceId) {
+      test.current(workspaceId)
     }
     const tickets = latest
-    return () => void (tickets.current += 1)
-  }, [picked, hostKey])
+    return () => {
+      tickets.current += 1
+      setResult(null)
+    }
+  }, [picked, hostKey, workspaceId])
 
-  return picked ? { ...result, again: () => void run(connection.connectViaClaude) } : null
+  const connectViaClaude = (): void => void run(connection.connectViaClaude)
+  if (!picked) {
+    return { claudeCheck: null, connectViaClaude }
+  }
+  if (workspaceId) {
+    const again = (): void => test.current(workspaceId)
+    return { claudeCheck: { ...(result ?? { state: 'checking' }), again }, connectViaClaude }
+  }
+  const unconnected: CheckResult =
+    result && result.state !== 'ok'
+      ? result
+      : {
+          state: 'error',
+          error: taskProviderErrorMessage({ errorCode: 'linear.notConnected' })
+        }
+  return { claudeCheck: { ...unconnected, again: connectViaClaude }, connectViaClaude }
 }
 
 export function LinearConnectionChoiceSetting({
   connection,
-  claudeCheck
+  claudeCheck,
+  onConnectViaClaude,
+  onDisconnect
 }: {
   connection: LinearCardConnection
   claudeCheck: ClaudeLinearCheck | null
+  onConnectViaClaude: () => void
+  onDisconnect: (workspaceId: string) => void
 }): React.JSX.Element | null {
   const t = useTranslate()
+  const mountedRef = useMountedRef()
   const [saving, setSaving] = useState(false)
   const { status, statusKnown, hostLabel, writeBlockedNote } = connection
   if (!statusKnown) {
@@ -76,19 +103,25 @@ export function LinearConnectionChoiceSetting({
       </p>
     ) : null
   }
-  const shown = status.connectionChoice ?? linearStatusConnection(status)
+  const shown = linearStatusConnection(status)
   const disabled = saving || writeBlockedNote !== null
   const choose = async (choice: LinearConnectionChoice): Promise<void> => {
-    if (choice === status.connectionChoice) {
+    if (choice === shown) {
       return
     }
     setSaving(true)
-    await connection.choose(choice).catch((error: unknown) => {
+    try {
+      const chosen = await connection.choose(choice)
+      // Unmounted means the card now shows another host.
+      if (choice === 'claude' && !chosen.workspaces?.length && mountedRef.current) {
+        onConnectViaClaude()
+      }
+    } catch (error) {
       toast.error(
         t('components.integrations.linear.choiceFailed', "Couldn't change the Linear connection."),
         { description: errorMessage(error) }
       )
-    })
+    }
     setSaving(false)
   }
   const workspace = status.workspaces?.[0]
@@ -177,8 +210,15 @@ export function LinearConnectionChoiceSetting({
             disabled={claudeCheck.state === 'checking'}
             onClick={claudeCheck.again}
           >
-            {t('components.integrations.linear.checkAgain', 'Check again')}
+            {workspace
+              ? t('components.integrations.linear.checkAgain', 'Check again')
+              : t('components.integrations.linear.connect', 'Connect')}
           </Button>
+          {workspace ? (
+            <Button variant="outline" size="sm" onClick={() => onDisconnect(workspace.id)}>
+              {t('components.integrations.linear.disconnect', 'Disconnect')}
+            </Button>
+          ) : null}
         </div>
       ) : null}
     </div>

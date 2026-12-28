@@ -7,8 +7,9 @@ import type { RpcDispatchStreamingOptions } from '../../../dispatch/dispatcher-s
 import { LINEAR_METHODS } from './linear'
 
 const viaClaude = vi.hoisted(() => ({ on: false }))
-vi.mock('../../../../../linear/claude-mcp/claude-linear-source', () => ({
-  claudeLinearWorkspace: async () => (viaClaude.on ? { id: 'ws-1', viaClaude: true } : null)
+vi.mock('../../../../../linear/accounts/linear-connection-choice', async (original) => ({
+  ...(await original<object>()),
+  savedLinearConnectionChoice: async () => (viaClaude.on ? 'claude' : null)
 }))
 
 const paired = { kind: 'runtime-paired', grants: [] } as const
@@ -99,32 +100,40 @@ it('refuses Linear access changes only from a CLI calling over a pairing', async
 
 it('lets only a person at a paired app pick the Linear connection', async () => {
   const linearChooseConnection = vi.fn(async () => ({ connected: false, viewer: null }))
+  const linearConnectViaClaude = vi.fn(async () => ({ ok: true }))
   const dispatcher = new RpcDispatcher({
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the dispatcher reads the runtime id; this handler calls only the stubbed method.
     runtime: {
       getRuntimeId: () => 'runtime-test',
-      linearChooseConnection
+      linearChooseConnection,
+      linearConnectViaClaude
     } as unknown as OrcaRuntimeService,
     methods: LINEAR_METHODS
   })
-  const choose = (options: RpcDispatchStreamingOptions) =>
-    dispatcher.dispatch(
-      {
-        id: '1',
-        authToken: 'test',
-        method: 'linear.chooseConnection',
-        params: { choice: 'claude' }
-      },
-      options
-    )
+  const call = (method: string, params: unknown, options: RpcDispatchStreamingOptions) =>
+    dispatcher.dispatch({ id: '1', authToken: 'test', method, params }, options)
+  const choices = [
+    ['linear.chooseConnection', { choice: 'claude' }],
+    ['linear.connect', { viaClaude: true }]
+  ] as const
   const localCli = allowed["this host's own orca CLI"]
   for (const [who, options] of Object.entries({ ...refused, localCli })) {
-    await expect(choose(options), who).resolves.toMatchObject({ ok: false })
+    for (const [method, params] of choices) {
+      await expect(
+        call(method, params, options),
+        `${who} calling ${method}`
+      ).resolves.toMatchObject({
+        ok: false
+      })
+    }
   }
   expect(linearChooseConnection).not.toHaveBeenCalled()
-  await expect(choose(allowed['a person at a paired desktop app'])).resolves.toMatchObject({
-    ok: true
-  })
+  expect(linearConnectViaClaude).not.toHaveBeenCalled()
+  for (const [method, params] of choices) {
+    await expect(
+      call(method, params, allowed['a person at a paired desktop app'])
+    ).resolves.toMatchObject({ ok: true })
+  }
 })
 
 it('writes through Claude’s Linear connection only for a person', async () => {

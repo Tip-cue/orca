@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { claudeLinearError } from '#shared/linear/claude-linear-errors'
 import type { LinearIssue } from '#shared/linear/issue-types'
+import type { LinearWorkspace } from '#shared/linear/workspace-types'
 import { errorMessage } from '#shared/errors/error-message'
 import { asPlainRecord } from '#shared/validation/plain-record'
 import type { LinearIssueUpdate } from '#shared/work-items/issue-mutation-types'
@@ -122,7 +123,9 @@ async function holdsUpdate(issue: LinearIssue, updates: LinearIssueUpdate): Prom
   const state =
     updates.stateId === undefined
       ? issue.state
-      : (await getClaudeLinearTeamStates(issue.team.id)).find(({ id }) => id === updates.stateId)
+      : (await getClaudeLinearTeamStates({ workspaceId: issue.workspaceId }, issue.team.id)).find(
+          ({ id }) => id === updates.stateId
+        )
   const same = <T>(wanted: T | undefined, now: T): boolean => wanted === undefined || wanted === now
   return (
     updates.parentId === undefined &&
@@ -149,32 +152,37 @@ async function writeThroughClaude<T>(
       reply: Record<string, unknown> | null
       answered: boolean
     }>,
-    workspace: Parameters<Parameters<typeof readThroughClaude>[1]>[1],
+    workspace: LinearWorkspace,
     userId: string
   ) => Promise<T>
 ): Promise<T | Failure | null> {
   try {
-    const { UnansweredLinearWrite } = await import('./claude-linear-session')
-    return await readThroughClaude<T | null>(null, (call, workspace, userId, sendOnce) => {
-      if (workspaceId && workspaceId !== workspace.id) {
-        throw claudeLinearError('linear.claudeOtherWorkspace')
-      }
-      return write(
-        call,
-        (tool, args) =>
-          sendOnce(tool, args).then(
-            (reply) => ({ reply, answered: true }),
-            (error: unknown) => {
-              if (error instanceof UnansweredLinearWrite) {
-                return { reply: null, answered: false }
+    return await readThroughClaude<T | null>(
+      { workspaceId: null },
+      null,
+      async (call, workspace, userId, sendOnce) => {
+        // Checked here, because a read of another workspace counts as not connected.
+        if (workspaceId && workspaceId !== workspace.id) {
+          throw claudeLinearError('linear.claudeOtherWorkspace')
+        }
+        const { UnansweredLinearWrite } = await import('./claude-linear-session')
+        return write(
+          call,
+          (tool, args) =>
+            sendOnce(tool, args).then(
+              (reply) => ({ reply, answered: true }),
+              (error: unknown) => {
+                if (error instanceof UnansweredLinearWrite) {
+                  return { reply: null, answered: false }
+                }
+                throw error
               }
-              throw error
-            }
-          ),
-        workspace,
-        userId
-      )
-    })
+            ),
+          workspace,
+          userId
+        )
+      }
+    )
   } catch (error) {
     return {
       ok: false,

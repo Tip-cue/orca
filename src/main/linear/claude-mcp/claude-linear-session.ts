@@ -3,11 +3,15 @@ import type { ClaudeStreamJsonConnection } from '../../claude/claude-stream-json
 import { ensureOrcaUserDir, orcaUserDir } from '../../credentials/orca-user-directory'
 import { CLAUDE_LINEAR_ERRORS, claudeLinearError } from '#shared/linear/claude-linear-errors'
 import type { LinearWorkspace } from '#shared/linear/workspace-types'
-import { waitForPromiseWithSignal } from '#shared/concurrency/abort-signal-reason'
+import {
+  throwIfSignalAborted,
+  waitForPromiseWithSignal
+} from '#shared/concurrency/abort-signal-reason'
 import { isPlainRecord } from '#shared/validation/plain-record'
 import { acquire, release } from '../requests/linear-request-concurrency'
 import { claudeLinearInvocation } from './claude-linear-invocation'
 import {
+  CLAUDE_LINEAR_VIEWER_ARGS,
   LinearToolError,
   parseClaudeLinearViewer,
   unwrapMcpToolResult
@@ -43,6 +47,8 @@ type ClaudeLinearSession = {
   toolNames: ReadonlyMap<ClaudeLinearTool, string>
   viewer: { id: string; workspace: LinearWorkspace }
   retired?: true
+  /** Sent and not answered yet. */
+  writes: Set<Promise<unknown>>
 }
 
 export type ClaudeLinearCall = (
@@ -62,12 +68,13 @@ let session: Promise<ClaudeLinearSession> | null = null
 let idleTimer: NodeJS.Timeout | undefined
 let activeReads = 0
 
+/** A write already sent keeps the process until it is answered, so its result is not lost. */
 export function closeClaudeLinearSession(): void {
   const closing = session
   session = null
   clearTimeout(idleTimer)
   void closing?.then(
-    ({ connection }) => connection.close(),
+    ({ connection, writes }) => Promise.allSettled(writes).then(() => connection.close()),
     () => undefined
   )
 }
@@ -85,16 +92,18 @@ export async function withClaudeLinear<T>(
     call: ClaudeLinearCall,
     viewer: ClaudeLinearSession['viewer'],
     write: ClaudeLinearWrite
-  ) => Promise<T>
+  ) => Promise<T>,
+  signal: AbortSignal,
+  onWriteSent?: () => void
 ): Promise<T> {
   activeReads += 1
   clearTimeout(idleTimer)
   try {
-    const { viewer } = await currentSession()
+    const { viewer } = await currentSession(signal)
     return await read(
-      (tool, args) => callToolOnLiveSession(viewer, tool, args),
+      (tool, args) => callToolOnLiveSession(viewer, tool, args, signal),
       viewer,
-      (tool, args) => writeOnLiveSession(viewer, tool, args)
+      (tool, args) => writeOnLiveSession(viewer, tool, args, signal, onWriteSent)
     )
   } finally {
     activeReads -= 1
@@ -106,10 +115,12 @@ export async function withClaudeLinear<T>(
   }
 }
 
-async function currentSession(): Promise<ClaudeLinearSession> {
+async function currentSession(signal: AbortSignal): Promise<ClaudeLinearSession> {
+  throwIfSignalAborted(signal)
   const existing = session
   if (existing) {
     const open = await existing
+    throwIfSignalAborted(signal)
     if (!open.connection.closed && !open.retired) {
       return open
     }
@@ -179,9 +190,9 @@ async function openSession(): Promise<ClaudeLinearSession> {
       }
     }
     const me = await waitForPromiseWithSignal(
-      sendTool({ connection, toolNames }, 'GetCurrentUser', {
-        select: { displayName: true, email: true, organization: true }
-      }).then(unwrapMcpToolResult),
+      sendTool({ connection, toolNames }, 'GetCurrentUser', CLAUDE_LINEAR_VIEWER_ARGS).then(
+        unwrapMcpToolResult
+      ),
       AbortSignal.timeout(CALL_TIMEOUT_MS)
     ).catch((error: unknown) => {
       throw readFailure('GetCurrentUser', error)
@@ -190,7 +201,7 @@ async function openSession(): Promise<ClaudeLinearSession> {
     if (!WRITE_TOOLS.every((tool) => toolNames.has(tool))) {
       viewer.workspace.readOnly = true
     }
-    return { connection, toolNames, viewer }
+    return { connection, toolNames, viewer, writes: new Set() }
   } catch (error) {
     const missing = connection.executableMissing
     void connection.close()
@@ -293,19 +304,28 @@ export async function writeReply(
 async function writeOnLiveSession(
   viewer: ClaudeLinearSession['viewer'],
   tool: ClaudeLinearWriteTool,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  signal: AbortSignal,
+  onSent?: () => void
 ): Promise<Record<string, unknown> | null> {
-  await acquire()
+  await acquire(signal)
   try {
-    const used = await currentSession()
+    const used = await currentSession(signal)
     if (!used.connection.mcp || !used.toolNames.has(tool)) {
       throw claudeLinearError('linear.claudeUnsupported')
     }
     if (used.viewer.workspace.id !== viewer.workspace.id) {
       throw claudeLinearError('linear.claudeOtherWorkspace')
     }
+    // The write was prepared, and is checked if no answer comes, as the user it started with.
+    if (used.viewer.id !== viewer.id) {
+      throw claudeLinearError('linear.claudeFailed')
+    }
     try {
-      return await writeReply(sendTool(used, tool, args))
+      onSent?.()
+      const answer = writeReply(sendTool(used, tool, args))
+      used.writes.add(answer)
+      return await answer.finally(() => used.writes.delete(answer))
     } catch (error) {
       if (error instanceof UnansweredLinearWrite) {
         console.warn(`[linear] ${tool} through Claude Code got no answer:`, error.cause)
@@ -338,19 +358,31 @@ export async function firstReply<T>(
 ): Promise<T> {
   const replies: Promise<T>[] = []
   for (;;) {
-    replies.push((await send()).reply)
+    const last = replies.length === CALL_ATTEMPTS_MAX - 1
+    let startFailure: unknown
+    const sending = send()
+    replies.push(sending.then(({ reply }) => reply))
     const first = Promise.any(replies).then((value) => ({ value }))
-    const last = replies.length === CALL_ATTEMPTS_MAX
+    // Raced from here, because an earlier reply can arrive while a fresh process still starts.
+    const silence = sending.then(
+      () => delay(last ? CALL_TIMEOUT_MS : silenceMs, null, { ref: false }),
+      async (error: unknown) => {
+        startFailure = error
+        await delay(silenceMs, null, { ref: false })
+        throw error
+      }
+    )
     try {
-      const won = await (last
-        ? waitForPromiseWithSignal(first, AbortSignal.timeout(CALL_TIMEOUT_MS))
-        : Promise.race([first, delay(silenceMs, null)]))
+      const won = await Promise.race([first, silence])
       if (won) {
         return won.value
       }
+      if (last) {
+        throw new Error('Claude Code did not answer')
+      }
     } catch (error) {
       const failure: unknown = error instanceof AggregateError ? error.errors.at(-1) : error
-      if (last || isFinal(failure)) {
+      if (last || failure === startFailure || isFinal(failure)) {
         throw failure
       }
     }
@@ -361,31 +393,41 @@ export async function firstReply<T>(
 async function callToolOnLiveSession(
   viewer: ClaudeLinearSession['viewer'],
   tool: ClaudeLinearReadTool,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  signal: AbortSignal
 ): Promise<unknown> {
-  let used = await currentSession()
+  let used = await currentSession(signal)
   if (!used.toolNames.has(tool)) {
     throw claudeLinearError('linear.claudeUnsupported')
   }
   let sent = false
-  await acquire()
+  await acquire(signal)
   try {
-    return await firstReply(async () => {
+    const answer = firstReply(async () => {
+      throwIfSignalAborted(signal)
       if (sent) {
         retire(used)
       }
-      used = await currentSession()
+      used = await currentSession(signal)
       if (used.viewer.workspace.id !== viewer.workspace.id) {
         throw claudeLinearError('linear.claudeOtherWorkspace')
+      }
+      // The read may already hold rows, or a user id, from the account it started with.
+      if (used.viewer.id !== viewer.id) {
+        throw claudeLinearError('linear.claudeFailed')
       }
       sent = true
       return { reply: sendTool(used, tool, args).then(unwrapMcpToolResult) }
     }, isRefusal).catch((error: unknown) => {
+      if (signal.aborted) {
+        throw error
+      }
       if (!isRefusal(error)) {
         retire(used)
       }
       throw readFailure(tool, error)
     })
+    return await waitForPromiseWithSignal(answer, signal)
   } finally {
     release()
   }

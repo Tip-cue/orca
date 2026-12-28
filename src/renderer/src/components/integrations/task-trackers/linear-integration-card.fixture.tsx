@@ -38,7 +38,7 @@ function card(status: LinearConnectionStatus, error?: string) {
     connectViaClaude: answer,
     disconnect: async () => undefined,
     statusKnown: true,
-    choose: async () => undefined
+    choose: async () => status
   }
   return defineFixture({
     width: 640,

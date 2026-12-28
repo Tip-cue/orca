@@ -99,11 +99,12 @@ export function createLinearConnectionActions(
     },
     chooseLinearConnection: async (scope, choice) => {
       const { current } = begin(scope)
-      detachLinearIssuePublication(scope, true)
       const status = await linearChooseConnectionForTarget(scope.target, choice)
       if (current()) {
+        detachLinearIssuePublication(scope, true)
         publishLinearAccountStatus(set, get, scope, status)
       }
+      return status
     },
     selectLinearWorkspace: async (scope, workspaceId) => {
       const { current } = begin(scope)
