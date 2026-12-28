@@ -7,7 +7,12 @@ import {
   renewClaudeLinearSession,
   writeReply
 } from './claude-linear-session'
-import { withdrawClaudeLinearAccess } from './claude-linear-source'
+import {
+  clearClaudeLinearChoice,
+  saveClaudeLinearChoice,
+  savedClaudeLinear,
+  withdrawClaudeLinearAccess
+} from './claude-linear-source'
 import {
   addClaudeLinearComment,
   createClaudeLinearIssue,
@@ -280,6 +285,42 @@ it('sends nothing when Claude is disconnected or signed in as someone else befor
     }
   }
   expect(linear.sent).toEqual([])
+})
+
+it('sends nothing when Claude is disconnected while a new process opens for the write', async () => {
+  for (const write of writeEach) {
+    linear.beforeAnswer = (tool) => {
+      if (tool === 'GetCurrentUser') {
+        return
+      }
+      renewClaudeLinearSession()
+      linear.beforeAnswer = async (next) => {
+        expect(next).toBe('GetCurrentUser')
+        linear.beforeAnswer = () => undefined
+        await withdrawClaudeLinearAccess()
+      }
+    }
+    expect(await write()).toEqual({ ok: false, error: 'Not connected to Linear' })
+  }
+  await setImmediate()
+  expect(linear.sent).toEqual([])
+})
+
+it('finds a change that arrived while a disconnect has only cleared what is saved', async () => {
+  const saved = await savedClaudeLinear()
+  linear.next = 'dropAfter'
+  let reads = 0
+  linear.beforeAnswer = async (tool) => {
+    // The issue before the change, then the issue after it; its team's states are still to come.
+    if (tool === 'RetrieveEntities' && ++reads === 2) {
+      await clearClaudeLinearChoice()
+    }
+  }
+  const updated = await updateClaudeLinearIssue(ISSUE, { stateId: DONE })
+  if (saved) {
+    await saveClaudeLinearChoice(saved)
+  }
+  expect(updated).toEqual({ ok: true })
 })
 
 it('drops a write that still waits for its turn when Claude is disconnected', async () => {

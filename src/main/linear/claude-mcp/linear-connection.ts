@@ -23,7 +23,7 @@ import {
   clearClaudeLinearChoice,
   readThroughClaude,
   saveClaudeLinearChoice,
-  savedClaudeLinearWorkspace,
+  savedClaudeLinear,
   withdrawClaudeLinearAccess
 } from './claude-linear-source'
 import { CLAUDE_LINEAR_VIEWER_ARGS, parseClaudeLinearViewer } from './claude-linear-output'
@@ -35,7 +35,7 @@ export async function getStatus(): Promise<LinearConnectionStatus> {
   if (connectionChoice !== 'claude' || isLinearAgentCall()) {
     return { ...(await account.getStatus()), connectionChoice }
   }
-  const workspace = await savedClaudeLinearWorkspace()
+  const workspace = (await savedClaudeLinear())?.workspace ?? null
   return {
     connected: workspace !== null,
     viewer: workspace,
@@ -88,13 +88,13 @@ export async function connectViaClaude(): ReturnType<typeof account.connect> {
     const { renewClaudeLinearSession, withClaudeLinear } = await import('./claude-linear-session')
     // A fresh process sees a server or sign-in the user has just added to Claude.
     renewClaudeLinearSession()
-    const { workspace } = await waitForPromiseWithSignal(
+    const { id: userId, workspace } = await waitForPromiseWithSignal(
       withClaudeLinear(async (_call, viewer) => viewer, connected),
       connected
     )
     return await inTurn(async () => {
       throwIfSignalAborted(connected)
-      await saveClaudeLinearChoice(workspace)
+      await saveClaudeLinearChoice({ workspace, userId })
       await saveLinearConnectionChoice('claude')
       return { ok: true, viewer: workspace, workspace }
     })
@@ -103,15 +103,26 @@ export async function connectViaClaude(): ReturnType<typeof account.connect> {
   }
 }
 
-/** Removes only the access named, or without a name all of the connection in use. */
-export async function disconnect(workspaceId?: string): Promise<void> {
+/**
+ * Removes only the access named, or without a name all of the connection in use. A key and Claude
+ * can share a workspace id, so `connection` says whose it is; older apps do not send it.
+ */
+export async function disconnect(
+  workspaceId?: string,
+  connection?: LinearConnectionChoice
+): Promise<void> {
   if (isLinearAgentCall()) {
     return account.disconnect(workspaceId)
   }
   return inTurn(async () => {
-    const ofClaude =
-      (await savedLinearConnectionChoice()) === 'claude' &&
-      (!workspaceId || workspaceId === (await savedClaudeLinearWorkspace())?.id)
+    const claudeId = (await savedClaudeLinear())?.workspace.id
+    const ofClaude = connection
+      ? connection === 'claude'
+      : (await savedLinearConnectionChoice()) === 'claude' &&
+        (!workspaceId || !claudeId || workspaceId === claudeId)
+    if (ofClaude && workspaceId && workspaceId !== claudeId) {
+      return
+    }
     await (ofClaude ? clearClaudeLinearChoice() : account.disconnect(workspaceId))
     if (ofClaude || !workspaceId) {
       await withdrawClaudeLinearAccess()
@@ -128,6 +139,15 @@ export async function selectWorkspace(
   return getStatus()
 }
 
+/** An older Orca saved no user, so the first one that works is kept. */
+const rememberUser = (userId: string, connected: AbortSignal): Promise<void> =>
+  inTurn(async () => {
+    const saved = await savedClaudeLinear()
+    if (saved && !saved.userId && !connected.aborted) {
+      await saveClaudeLinearChoice({ workspace: saved.workspace, userId })
+    }
+  })
+
 export async function testConnection(
   workspaceId?: string
 ): ReturnType<typeof account.testConnection> {
@@ -135,12 +155,17 @@ export async function testConnection(
     return account.testConnection(workspaceId)
   }
   // Settings tests on its own when it opens, so this must not connect or move to another workspace.
+  const connected = claudeLinearAccess()
   try {
-    const read = await readThroughClaude({ workspaceId }, null, async (call, current) => {
+    const read = await readThroughClaude({ workspaceId }, null, async (call, current, userId) => {
       const live = parseClaudeLinearViewer(await call('GetCurrentUser', CLAUDE_LINEAR_VIEWER_ARGS))
       if (live.workspace.id !== current.id) {
         throw claudeLinearError('linear.claudeOtherWorkspace')
       }
+      if (live.id !== userId) {
+        throw claudeLinearError('linear.claudeOtherUser')
+      }
+      await rememberUser(userId, connected)
       return current
     })
     return read ? { ok: true, viewer: read, workspace: read } : notConnected()

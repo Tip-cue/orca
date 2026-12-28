@@ -137,7 +137,9 @@ async function currentSession(signal: AbortSignal): Promise<ClaudeLinearSession>
       }
     })
   }
-  return session
+  const opened = await session
+  throwIfSignalAborted(signal)
+  return opened
 }
 
 async function openSession(): Promise<ClaudeLinearSession> {
@@ -319,7 +321,7 @@ async function writeOnLiveSession(
     }
     // The write was prepared, and is checked if no answer comes, as the user it started with.
     if (used.viewer.id !== viewer.id) {
-      throw claudeLinearError('linear.claudeFailed')
+      throw claudeLinearError('linear.claudeOtherUser')
     }
     try {
       onSent?.()

@@ -2,7 +2,10 @@ import { callRuntimeRpc } from '../rpc/calls/runtime-rpc-call'
 import type { IntegrationHostWritePin } from '../rpc/environment-revisions/runtime-environment-revision'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { LinearConnectionChoice } from '#shared/linear/connection-choice'
-import type { LinearConnectionStatus } from '../../../../shared/linear/workspace-types'
+import type {
+  LinearConnectionStatus,
+  LinearDisconnectArgs
+} from '../../../../shared/linear/workspace-types'
 import type { LinearConnectResult } from '../../../../shared/rpc-contract/linear/linear-rpc-results'
 
 // Linear access on a host named by the caller (the Settings Host menu), never the focused default.
@@ -58,17 +61,12 @@ export async function linearTestConnectionForTarget(
 
 export async function linearDisconnectForTarget(
   target: RuntimeClientTarget,
-  workspaceId: string,
+  access?: LinearDisconnectArgs,
   pin?: IntegrationHostWritePin
 ): Promise<void> {
   if (target.kind === 'environment') {
-    await callRuntimeRpc(
-      target,
-      'linear.disconnect',
-      { workspaceId },
-      { timeoutMs: 15_000, ...pin }
-    )
+    await callRuntimeRpc(target, 'linear.disconnect', access, { timeoutMs: 15_000, ...pin })
     return
   }
-  await window.api.linear.disconnect({ workspaceId })
+  await window.api.linear.disconnect(access)
 }

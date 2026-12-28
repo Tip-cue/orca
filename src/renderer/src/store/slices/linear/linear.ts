@@ -81,7 +81,6 @@ function createDeferredLinearActions(set: AppStoreSet, get: AppStoreGet) {
     chooseLinearConnection: (choice) => deferred.chooseLinearConnection(scope(), choice),
     selectLinearWorkspace: (workspaceId) => deferred.selectLinearWorkspace(scope(), workspaceId),
     disconnectLinear: () => deferred.disconnectLinear(scope()),
-    disconnectLinearWorkspace: (workspaceId) =>
-      deferred.disconnectLinearWorkspace(scope(), workspaceId)
+    disconnectLinearWorkspace: (access) => deferred.disconnectLinearWorkspace(scope(), access)
   } satisfies Partial<LinearSlice>
 }

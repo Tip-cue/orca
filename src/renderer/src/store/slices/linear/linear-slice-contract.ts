@@ -10,6 +10,7 @@ import type {
 import type {
   LinearCollectionResult,
   LinearConnectionStatus,
+  LinearDisconnectArgs,
   LinearTeam,
   LinearViewer,
   LinearWorkspaceSelection
@@ -77,7 +78,7 @@ export type LinearSlice = {
   ) => Promise<{ ok: true; viewer: LinearViewer } | { ok: false; error: string }>
   selectLinearWorkspace: (workspaceId: LinearWorkspaceSelection) => Promise<void>
   disconnectLinear: () => Promise<void>
-  disconnectLinearWorkspace: (workspaceId: string) => Promise<void>
+  disconnectLinearWorkspace: (access: LinearDisconnectArgs) => Promise<void>
   fetchLinearIssue: (
     id: string,
     workspaceId?: string | null,

@@ -31,6 +31,8 @@ import {
   NO_PICKED_HOST,
   type LinearCardConnection
 } from './integration-card-connection'
+import { linearConnectionOf } from '#shared/linear/connection-choice'
+import type { LinearWorkspace } from '#shared/linear/workspace-types'
 import {
   LinearConnectionChoiceSetting,
   useClaudeLinearCheck
@@ -141,11 +143,14 @@ function LinearIntegrationCardView({
     'flex flex-wrap items-center gap-x-3 gap-y-2'
   )
 
-  const handleDisconnect = async (workspaceId: string): Promise<void> => {
+  const handleDisconnect = async (workspace: LinearWorkspace): Promise<void> => {
     const visit = hostVisit.current
     const shown = (): boolean => mountedRef.current && hostVisit.current === visit
     try {
-      await connection.disconnect(workspaceId)
+      await connection.disconnect({
+        workspaceId: workspace.id,
+        connection: linearConnectionOf(workspace)
+      })
     } catch (error) {
       if (!shown()) {
         return
@@ -200,7 +205,7 @@ function LinearIntegrationCardView({
           connection={connection}
           claudeCheck={claudeCheck}
           onConnectViaClaude={connectViaClaude}
-          onDisconnect={(workspaceId) => void handleDisconnect(workspaceId)}
+          onDisconnect={(workspace) => void handleDisconnect(workspace)}
         />
       )}
       {claudePicked ? null : connected ? (
@@ -265,7 +270,7 @@ function LinearIntegrationCardView({
                     </Button>
                     <button
                       disabled={writeBlockedNote !== null}
-                      onClick={() => void handleDisconnect(workspace.id)}
+                      onClick={() => void handleDisconnect(workspace)}
                       aria-label={t(
                         'auto.components.settings.task.tracker.integration.cards.dd3529015d',
                         'Disconnect {{value0}}',

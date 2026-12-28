@@ -10,7 +10,7 @@ import {
   testConnection
 } from '../../linear/claude-mcp/linear-connection'
 import { connect } from '../../linear/accounts/linear-account-client'
-import type { LinearConnectArgs } from '#shared/linear/workspace-types'
+import type { LinearConnectArgs, LinearDisconnectArgs } from '#shared/linear/workspace-types'
 import { _resetPreflightCache } from '../../preflight/agent-detection'
 import { normalizeWorkspaceId, normalizeWorkspaceSelection } from './ipc-args'
 import { registerLinearIssueHandlers } from './issue-handlers'
@@ -43,8 +43,12 @@ export function registerLinearHandlers(ipc: IpcHandleRegistrar): void {
     return status
   })
 
-  ipc.handle('linear:disconnect', async (_event, args?: { workspaceId?: string }) => {
-    await disconnect(normalizeWorkspaceId(args?.workspaceId))
+  ipc.handle('linear:disconnect', async (_event, args?: LinearDisconnectArgs) => {
+    const connection = args?.connection
+    if (connection !== undefined && !isLinearConnectionChoice(connection)) {
+      throw new Error('Invalid Linear connection')
+    }
+    await disconnect(normalizeWorkspaceId(args?.workspaceId), connection)
     _resetPreflightCache()
   })
 

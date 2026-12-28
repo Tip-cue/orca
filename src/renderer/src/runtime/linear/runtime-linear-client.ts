@@ -110,24 +110,6 @@ export async function linearConnect(
     : window.api.linear.connect(args)
 }
 
-export async function linearDisconnect(settings: RuntimeLinearSettings): Promise<void> {
-  return linearDisconnectWorkspace(settings)
-}
-
-export async function linearDisconnectWorkspace(
-  settings: RuntimeLinearSettings,
-  workspaceId?: string | null
-): Promise<void> {
-  const target = getLinearRuntimeTarget(settings)
-  if (target.kind === 'environment') {
-    await callRuntimeRpc(target, 'linear.disconnect', workspaceId ? { workspaceId } : undefined, {
-      timeoutMs: 15_000
-    })
-    return
-  }
-  await window.api.linear.disconnect(workspaceId ? { workspaceId } : undefined)
-}
-
 export async function linearSelectWorkspace(
   settings: RuntimeLinearSettings,
   workspaceId: LinearWorkspaceSelection

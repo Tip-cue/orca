@@ -41,12 +41,15 @@ vi.mock('../accounts/linear-account-client', () => ({
 const claude = vi.hoisted(() => ({
   calls: vi.fn(),
   works: true,
+  userId: 'user-1',
   starting: Promise.resolve(),
   answer: async (_tool: string, _args: Record<string, unknown>): Promise<unknown> => ({})
 }))
-const signedInAs = (organizationId: string) => async () => ({
-  user: { id: 'user-1', organization: { id: organizationId, name: 'Example' } }
-})
+const signedInAs =
+  (organizationId: string, id = 'user-1') =>
+  async () => ({
+    user: { id, organization: { id: organizationId, name: 'Example' } }
+  })
 vi.mock('./claude-linear-session', () => ({
   renewClaudeLinearSession: () => undefined,
   closeClaudeLinearSession: () => undefined,
@@ -57,7 +60,7 @@ vi.mock('./claude-linear-session', () => ({
       throw new Error('Claude Code is not installed on this host.')
     }
     return read(claude.answer, {
-      id: 'user-1',
+      id: claude.userId,
       workspace: {
         id: 'claude-org',
         organizationId: 'claude-org',
@@ -77,6 +80,7 @@ beforeEach(async () => {
   vi.clearAllMocks()
   account.hasKey = false
   claude.works = true
+  claude.userId = 'user-1'
   claude.answer = async () => ({ teams: [] })
   account.getClients.mockImplementation(async () => {
     throw new Error('read with the key')
@@ -279,6 +283,47 @@ it('disconnects only the workspace it was asked to', async () => {
   await disconnect('claude-org')
   expect(await shown()).toEqual([])
   expect(account.disconnect).not.toHaveBeenCalled()
+})
+
+it('never removes a key for the same workspace when Claude is disconnected', async () => {
+  // A second click, also one from an older app, which does not say whose row it was.
+  for (const second of ['claude', undefined] as const) {
+    await chooseConnection('claude')
+    await connectViaClaude()
+    await disconnect('claude-org', 'claude')
+    await disconnect('claude-org', second)
+    expect(await shown()).toEqual([])
+  }
+  // Another window picked the key while this one still showed Claude.
+  await connectViaClaude()
+  await chooseConnection('apiKey')
+  await disconnect('claude-org', 'claude')
+  expect(account.disconnect).not.toHaveBeenCalled()
+
+  await chooseConnection('claude')
+  await connectViaClaude()
+  await disconnect('claude-org', 'apiKey')
+  expect(account.disconnect).toHaveBeenCalledExactlyOnceWith('claude-org')
+  expect(await shown()).toEqual(['claude-org'])
+})
+
+it('stops when Claude is signed in as someone other than the user who connected', async () => {
+  await chooseConnection('claude')
+  claude.userId = 'user-2'
+  await expect(listTeams()).rejects.toThrow('someone else')
+  expect(await testConnection()).toMatchObject({ ok: false })
+  await connectViaClaude()
+  expect(await listTeams()).toEqual([])
+})
+
+it('keeps the first user that works when an older version saved none', async () => {
+  await chooseConnection('claude')
+  const saved = JSON.parse(readFileSync(file('linear-claude-mcp.json'), 'utf-8'))
+  writeFileSync(file('linear-claude-mcp.json'), JSON.stringify({ ...saved, userId: undefined }))
+  claude.answer = signedInAs('claude-org')
+  expect(await testConnection()).toMatchObject({ ok: true })
+  claude.userId = 'user-2'
+  await expect(listTeams()).rejects.toThrow('someone else')
 })
 
 it('does not connect again when a disconnected Claude is only tested', async () => {

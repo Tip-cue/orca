@@ -27,6 +27,15 @@ export const ChooseConnection = lazyZodSchema(() =>
   z.object({ choice: z.enum(LINEAR_CONNECTION_CHOICES) })
 )
 
+export const Disconnect = lazyZodSchema(() =>
+  z
+    .object({
+      workspaceId: OptionalString,
+      connection: z.enum(LINEAR_CONNECTION_CHOICES).optional()
+    })
+    .optional()
+)
+
 /** The connection the user began a write under; the host refuses it once another is used. */
 const BegunUnder = lazyZodSchema(() => z.enum(LINEAR_CONNECTION_CHOICES).optional())
 

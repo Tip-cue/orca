@@ -19,7 +19,10 @@ import {
   withoutLinearAccountWorkspaces
 } from '@/store/slices/linear/linear-cache'
 import type { JiraConnectArgs, JiraConnectionStatus } from '../../../../../shared/jira/jira-types'
-import type { LinearConnectionStatus } from '../../../../../shared/linear/workspace-types'
+import type {
+  LinearConnectionStatus,
+  LinearDisconnectArgs
+} from '../../../../../shared/linear/workspace-types'
 import type { SettingsHostScope } from '@/runtime/hosts/selection/settings-host-scope'
 import type { JiraConnectDialogHost } from './jira-connect-dialog'
 import {
@@ -38,7 +41,7 @@ export type HostLinearConnection = HostIntegrationConnection<
   string | { viaClaude: true },
   LinearConnectResult,
   string,
-  string
+  LinearDisconnectArgs
 >
 
 export type HostJiraConnection = HostIntegrationConnection<
@@ -81,7 +84,7 @@ const LINEAR_ADAPTER: HostIntegrationAdapter<
   string | { viaClaude: true },
   LinearConnectResult,
   string,
-  string
+  LinearDisconnectArgs
 > = {
   integration: 'linear',
   notConnected: { connected: false, viewer: null },
@@ -102,7 +105,10 @@ const LINEAR_ADAPTER: HostIntegrationAdapter<
       : looksLikeAuthError(result.error)
         ? withoutLinearAccountWorkspaces(status, [workspaceId])
         : status,
-  afterDisconnect: (workspaceId, status) => withoutLinearAccountWorkspaces(status, [workspaceId]),
+  afterDisconnect: ({ workspaceId }, status) =>
+    withoutLinearAccountWorkspaces(status, [workspaceId]),
+  // Another window may have changed the connection since this one was shown.
+  rereadAfterDisconnect: () => true,
   failedResult: (error) => ({ ok: false, error }),
   updateHostToChange: (t, host) =>
     t(
@@ -189,7 +195,18 @@ function toPickedCardConnection<
 }
 
 export function usePickedHostLinearConnection(hostScope: SettingsHostScope): LinearCardConnection {
-  const host = useHostLinearConnection(hostScope)
+  const access = useHostLinearConnection(hostScope)
+  const forgetReads = async <T>(change: Promise<T>): Promise<T> => {
+    const answer = await change
+    appStoreActions.forgetLinearReads(hostScope.target)
+    return answer
+  }
+  const host: typeof access = {
+    ...access,
+    connect: (arg) => forgetReads(access.connect(arg)),
+    disconnect: (arg) => forgetReads(access.disconnect(arg)),
+    change: (send) => forgetReads(access.change(send))
+  }
   return {
     ...toPickedCardConnection(hostScope, host, {
       label: host.hostLabel,
@@ -197,13 +214,8 @@ export function usePickedHostLinearConnection(hostScope: SettingsHostScope): Lin
       connect: host.connect
     }),
     statusKnown: true,
-    choose: async (choice) => {
-      const status = await host.change((target, pin) =>
-        linearChooseConnectionForTarget(target, choice, pin)
-      )
-      appStoreActions.forgetLinearReads(hostScope.target)
-      return status
-    },
+    choose: (choice) =>
+      host.change((target, pin) => linearChooseConnectionForTarget(target, choice, pin)),
     connectViaClaude: () => host.connect({ viaClaude: true })
   }
 }

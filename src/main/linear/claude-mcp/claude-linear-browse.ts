@@ -32,6 +32,7 @@ import {
   readThroughClaude,
   type ClaudeLinearScope
 } from './claude-linear-source'
+import type { ClaudeLinearCall } from './claude-linear-session'
 
 type Row = Record<string, unknown>
 
@@ -350,20 +351,27 @@ export function getClaudeLinearTeamStates(
   scope: ClaudeLinearScope,
   teamId: string
 ): Promise<LinearWorkflowState[]> {
-  return readThroughClaude<LinearWorkflowState[]>(scope, [], async (call) => {
-    const teams = await retrieveClaudeLinearEntities(call, 'Team', [teamId], {
-      issueStates: { select: { name: true, stateType: true, position: true } }
-    })
-    return teams
-      .flatMap((team) => nestedRecords(team.issueStates))
-      .flatMap((row) =>
-        named(row).map((state) => {
-          const type = text(row.stateType) ?? 'backlog'
-          return { ...state, type, color: stateColor(type), position: ratio(row.position) ?? 0 }
-        })
-      )
-      .sort((a, b) => a.position - b.position)
+  return readThroughClaude<LinearWorkflowState[]>(scope, [], (call) =>
+    readClaudeLinearTeamStates(call, teamId)
+  )
+}
+
+export async function readClaudeLinearTeamStates(
+  call: ClaudeLinearCall,
+  teamId: string
+): Promise<LinearWorkflowState[]> {
+  const teams = await retrieveClaudeLinearEntities(call, 'Team', [teamId], {
+    issueStates: { select: { name: true, stateType: true, position: true } }
   })
+  return teams
+    .flatMap((team) => nestedRecords(team.issueStates))
+    .flatMap((row) =>
+      named(row).map((state) => {
+        const type = text(row.stateType) ?? 'backlog'
+        return { ...state, type, color: stateColor(type), position: ratio(row.position) ?? 0 }
+      })
+    )
+    .sort((a, b) => a.position - b.position)
 }
 
 export function getClaudeLinearTeamLabels(

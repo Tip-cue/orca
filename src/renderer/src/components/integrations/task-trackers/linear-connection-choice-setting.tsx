@@ -11,6 +11,7 @@ import {
   linearStatusConnection,
   type LinearConnectionChoice
 } from '#shared/linear/connection-choice'
+import type { LinearWorkspace } from '#shared/linear/workspace-types'
 import type { LinearCardConnection } from './integration-card-connection'
 
 type CheckResult = { state: 'checking' | 'ok' | 'error'; error?: string }
@@ -83,7 +84,7 @@ export function LinearConnectionChoiceSetting({
   connection: LinearCardConnection
   claudeCheck: ClaudeLinearCheck | null
   onConnectViaClaude: () => void
-  onDisconnect: (workspaceId: string) => void
+  onDisconnect: (workspace: LinearWorkspace) => void
 }): React.JSX.Element | null {
   const t = useTranslate()
   const mountedRef = useMountedRef()
@@ -215,7 +216,7 @@ export function LinearConnectionChoiceSetting({
               : t('components.integrations.linear.connect', 'Connect')}
           </Button>
           {workspace ? (
-            <Button variant="outline" size="sm" onClick={() => onDisconnect(workspace.id)}>
+            <Button variant="outline" size="sm" onClick={() => onDisconnect(workspace)}>
               {t('components.integrations.linear.disconnect', 'Disconnect')}
             </Button>
           ) : null}

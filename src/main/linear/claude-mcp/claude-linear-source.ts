@@ -29,7 +29,8 @@ import {
   parseClaudeLinearComment,
   parseClaudeLinearIssue,
   parseClaudeLinearPage,
-  records
+  records,
+  text
 } from './claude-linear-output'
 import { readClaudeLinearPages } from './claude-linear-pages'
 import type { ClaudeLinearCall, ClaudeLinearWrite } from './claude-linear-session'
@@ -55,19 +56,31 @@ const ISSUE_FIELDS = {
 /** Which workspace the user chose to read through Claude. It holds no credential: Claude keeps those. */
 const choicePath = (): string => join(orcaUserDir(), 'linear-claude-mcp.json')
 
-export async function saveClaudeLinearChoice(workspace: LinearWorkspace): Promise<void> {
+/** Whose Linear it is; `userId` is absent when an older Orca saved it. */
+type SavedClaudeLinear = { workspace: LinearWorkspace; userId?: string }
+
+export async function saveClaudeLinearChoice({
+  workspace,
+  userId
+}: SavedClaudeLinear): Promise<void> {
   await ensureOrcaUserDir()
-  await replaceCredentialMetadataFile(choicePath(), JSON.stringify(workspace))
+  await replaceCredentialMetadataFile(choicePath(), JSON.stringify({ ...workspace, userId }))
 }
 
 export async function clearClaudeLinearChoice(): Promise<void> {
   await rm(choicePath(), { force: true })
 }
 
-export async function savedClaudeLinearWorkspace(): Promise<LinearWorkspace | null> {
+export async function savedClaudeLinear(): Promise<SavedClaudeLinear | null> {
   try {
-    const workspace = normalizeWorkspace(JSON.parse(await readFile(choicePath(), 'utf-8')))
-    return workspace && { ...workspace, viaClaude: true }
+    const saved: unknown = JSON.parse(await readFile(choicePath(), 'utf-8'))
+    const workspace = normalizeWorkspace(saved)
+    return (
+      workspace && {
+        workspace: { ...workspace, viaClaude: true },
+        userId: text(asPlainRecord(saved)?.userId)
+      }
+    )
   } catch {
     return null
   }
@@ -103,17 +116,20 @@ export async function readThroughClaude<T>(
 ): Promise<T> {
   const connected = claudeLinearAccess()
   const live = signal ? AbortSignal.any([signal, connected]) : connected
-  const workspace =
-    (await linearConnectionChoice()) === 'claude' ? await savedClaudeLinearWorkspace() : null
-  if (!workspace || (workspaceId && workspaceId !== 'all' && workspaceId !== workspace.id)) {
+  const saved = (await linearConnectionChoice()) === 'claude' ? await savedClaudeLinear() : null
+  if (!saved || (workspaceId && workspaceId !== 'all' && workspaceId !== saved.workspace.id)) {
     return unused
   }
+  const { workspace, userId } = saved
   const { withClaudeLinear } = await import('./claude-linear-session')
   let writeSent = false
   const reading = withClaudeLinear(
     async (call, viewer, write) => {
       if (viewer.workspace.id !== workspace.id) {
         throw claudeLinearError('linear.claudeOtherWorkspace')
+      }
+      if (userId && viewer.id !== userId) {
+        throw claudeLinearError('linear.claudeOtherUser')
       }
       return read(call, { ...workspace, readOnly: viewer.workspace.readOnly }, viewer.id, write)
     },

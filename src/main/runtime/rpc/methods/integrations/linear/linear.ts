@@ -11,6 +11,7 @@ import {
   CreateIssue,
   CustomViewContents,
   CustomViewId,
+  Disconnect,
   IssueComment,
   IssueId,
   IssueUpdate,
@@ -73,10 +74,10 @@ export const LINEAR_METHODS = [
     permission: 'accounts-admin',
     share: 'not-shared',
     callers: { phone: 'refused', teammate: 'refused' },
-    params: WorkspaceSelection,
+    params: Disconnect,
     handler: async (params, context) => {
       assertIntegrationCredentialCaller(context, LINEAR_ACCESS_CHANGE_REFUSAL)
-      return context.runtime.linearDisconnect(params?.workspaceId)
+      return context.runtime.linearDisconnect(params?.workspaceId, params?.connection)
     }
   }),
   defineMethod({

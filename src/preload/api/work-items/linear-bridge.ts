@@ -3,7 +3,7 @@ import { ipcRenderer } from 'electron'
 import { subscribeToIpc } from '../subscribe-to-ipc'
 import type { LinearProjectDetail } from '../../../shared/linear/project-types'
 import type { LinearConnectionChoice } from '#shared/linear/connection-choice'
-import type { LinearConnectArgs } from '#shared/linear/workspace-types'
+import type { LinearConnectArgs, LinearDisconnectArgs } from '#shared/linear/workspace-types'
 import type { PreloadApi } from '../../api-types'
 
 export const linearApi = {
@@ -17,7 +17,7 @@ export const linearApi = {
   chooseConnection: (args: { choice: LinearConnectionChoice }) =>
     ipcRenderer.invoke('linear:chooseConnection', args),
 
-  disconnect: (args?: { workspaceId?: string }): Promise<void> =>
+  disconnect: (args?: LinearDisconnectArgs): Promise<void> =>
     ipcRenderer.invoke('linear:disconnect', args),
 
   selectWorkspace: (args: { workspaceId: string }) =>

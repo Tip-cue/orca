@@ -30805,6 +30805,7 @@
         "claudeSignIn": "Claude Code is not signed in to Linear. Run /mcp in Claude Code to sign in, then try again.",
         "claudeRefused": "Claude Code’s permission rules refused this Linear request.",
         "claudeOtherWorkspace": "Claude Code now uses a different Linear workspace. To use it, disconnect and connect again in Settings > Integrations > Linear.",
+        "claudeOtherUser": "Claude Code is now signed in to Linear as someone else. To use that account, disconnect and connect again in Settings > Integrations > Linear.",
         "claudeUnsupported": "The Linear MCP server in Claude Code does not offer this. Add a Linear API key to use it.",
         "claudeInvalid": "Orca did not send this to Linear because a value is missing, too long or no longer valid. Refresh, then try again.",
         "claudeNotApplied": "Linear did not confirm the change, and the issue does not show it. Try again.",
