@@ -28,7 +28,12 @@ const COPY: Record<TaskProviderErrorCode, () => string> = {
   'linear.claudeOtherWorkspace': () =>
     translate(
       'taskProviders.errors.linear.claudeOtherWorkspace',
-      'Claude Code now uses a different Linear workspace. Check the connection again in Settings > Integrations > Linear to use it.'
+      'Claude Code now uses a different Linear workspace. To use it, disconnect and connect again in Settings > Integrations > Linear.'
+    ),
+  'linear.claudeOtherUser': () =>
+    translate(
+      'taskProviders.errors.linear.claudeOtherUser',
+      'Claude Code is now signed in to Linear as someone else. To use that account, disconnect and connect again in Settings > Integrations > Linear.'
     ),
   'linear.claudeUnsupported': () =>
     translate(
@@ -201,6 +206,7 @@ const LEGACY_CODES: Record<string, TaskProviderErrorCode> = {
   [CLAUDE_LINEAR_ERRORS['linear.claudeSignIn']]: 'linear.claudeSignIn',
   [CLAUDE_LINEAR_ERRORS['linear.claudeRefused']]: 'linear.claudeRefused',
   [CLAUDE_LINEAR_ERRORS['linear.claudeOtherWorkspace']]: 'linear.claudeOtherWorkspace',
+  [CLAUDE_LINEAR_ERRORS['linear.claudeOtherUser']]: 'linear.claudeOtherUser',
   [CLAUDE_LINEAR_ERRORS['linear.claudeUnsupported']]: 'linear.claudeUnsupported',
   [CLAUDE_LINEAR_ERRORS['linear.claudeInvalid']]: 'linear.claudeInvalid',
   [CLAUDE_LINEAR_ERRORS['linear.claudeNotApplied']]: 'linear.claudeNotApplied',

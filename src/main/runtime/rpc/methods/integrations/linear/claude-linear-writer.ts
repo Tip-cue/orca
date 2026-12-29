@@ -1,5 +1,9 @@
-import { claudeLinearWorkspace } from '../../../../../linear/claude-mcp/claude-linear-source'
-import { asLinearAgent } from '../../../../../linear/accounts/linear-connection-choice'
+import { getStatus } from '../../../../../linear/accounts/linear-account-client'
+import {
+  asLinearAgent,
+  isLinearAgentCall,
+  savedLinearConnectionChoice
+} from '../../../../../linear/accounts/linear-connection-choice'
 import { InvalidArgumentError, type RpcContext, type RpcMethodDeclaration } from '../../../core'
 import { isPersonRpcCaller } from '../../../callers/rpc-caller-identity'
 
@@ -21,10 +25,11 @@ export function withLinearCaller<T extends RpcMethodDeclaration>(methods: readon
 
 /** Claude's Linear connection acts as the user, so only a window or phone they use may write with it. */
 export async function assertClaudeLinearWriter(context: Caller): Promise<void> {
-  if (isPerson(context)) {
+  if (isPerson(context) || (await savedLinearConnectionChoice()) !== 'claude') {
     return
   }
-  if (await claudeLinearWorkspace()) {
+  const usesKey = isLinearAgentCall() && (await getStatus()).connected
+  if (!usesKey) {
     throw new InvalidArgumentError(
       'Linear is connected through Claude Code, where only the user can make changes, in the app. Connect a Linear API key to let agents write.'
     )

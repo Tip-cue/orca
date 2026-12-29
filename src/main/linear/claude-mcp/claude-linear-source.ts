@@ -7,11 +7,17 @@ import {
   type LinearIssue
 } from '#shared/linear/issue-types'
 import { claudeLinearError } from '#shared/linear/claude-linear-errors'
-import type { LinearCollectionResult, LinearWorkspace } from '#shared/linear/workspace-types'
+import type {
+  LinearCollectionResult,
+  LinearWorkspace,
+  LinearWorkspaceSelection
+} from '#shared/linear/workspace-types'
+import { LINEAR_COMMENTS_CAP } from '#shared/linear/agent-access'
+import { waitForPromiseWithSignal } from '#shared/concurrency/abort-signal-reason'
+import { asPlainRecord } from '#shared/validation/plain-record'
 import { replaceCredentialMetadataFile } from '../../credentials/credential-file-io'
 import { ensureOrcaUserDir, orcaUserDir } from '../../credentials/orca-user-directory'
 import { normalizeWorkspace } from '../accounts/linear-workspace-record'
-import { getStatus } from '../accounts/linear-account-client'
 import { linearConnectionChoice } from '../accounts/linear-connection-choice'
 import type { LinearListFilter } from '../issues/linear-issue-listing'
 import {
@@ -20,9 +26,11 @@ import {
   type ClaudeLinearIssueFilter
 } from './claude-linear-issue-filter'
 import {
-  parseClaudeLinearComments,
+  parseClaudeLinearComment,
   parseClaudeLinearIssue,
-  parseClaudeLinearPage
+  parseClaudeLinearPage,
+  records,
+  text
 } from './claude-linear-output'
 import { readClaudeLinearPages } from './claude-linear-pages'
 import type { ClaudeLinearCall, ClaudeLinearWrite } from './claude-linear-session'
@@ -48,31 +56,56 @@ const ISSUE_FIELDS = {
 /** Which workspace the user chose to read through Claude. It holds no credential: Claude keeps those. */
 const choicePath = (): string => join(orcaUserDir(), 'linear-claude-mcp.json')
 
-export async function saveClaudeLinearChoice(workspace: LinearWorkspace): Promise<void> {
+/** Whose Linear it is; `userId` is absent when an older Orca saved it. */
+type SavedClaudeLinear = { workspace: LinearWorkspace; userId?: string }
+
+export async function saveClaudeLinearChoice({
+  workspace,
+  userId
+}: SavedClaudeLinear): Promise<void> {
   await ensureOrcaUserDir()
-  await replaceCredentialMetadataFile(choicePath(), JSON.stringify(workspace))
+  await replaceCredentialMetadataFile(choicePath(), JSON.stringify({ ...workspace, userId }))
 }
 
 export async function clearClaudeLinearChoice(): Promise<void> {
   await rm(choicePath(), { force: true })
 }
 
-/** The workspace read through Claude, or null when the user did not opt in or a key or login is used. */
-export async function claudeLinearWorkspace(): Promise<LinearWorkspace | null> {
-  const choice = await linearConnectionChoice()
-  if (choice === 'apiKey' || (choice === null && (await getStatus()).connected)) {
-    return null
-  }
+export async function savedClaudeLinear(): Promise<SavedClaudeLinear | null> {
   try {
-    const workspace = normalizeWorkspace(JSON.parse(await readFile(choicePath(), 'utf-8')))
-    return workspace && { ...workspace, viaClaude: true }
+    const saved: unknown = JSON.parse(await readFile(choicePath(), 'utf-8'))
+    const workspace = normalizeWorkspace(saved)
+    return (
+      workspace && {
+        workspace: { ...workspace, viaClaude: true },
+        userId: text(asPlainRecord(saved)?.userId)
+      }
+    )
   } catch {
     return null
   }
 }
 
-/** `unused` when Claude is not the source, so callers keep their not-connected answer. */
+let access = new AbortController()
+/** Aborts once the user disconnects Claude or picks the key: take it before reading what is saved. */
+export const claudeLinearAccess = (): AbortSignal => access.signal
+
+/** Call after the saved state changed, so nothing that starts later still finds the old state. */
+export async function withdrawClaudeLinearAccess(): Promise<void> {
+  const { closeClaudeLinearSession } = await import('./claude-linear-session')
+  access.abort(new Error('Not connected to Linear'))
+  access = new AbortController()
+  closeClaudeLinearSession()
+}
+
+export type ClaudeLinearScope = {
+  workspaceId: LinearWorkspaceSelection | null | undefined
+  signal?: AbortSignal
+}
+
+/** `unused` when Claude is not the source or reads another workspace, as for a key without that workspace. */
 export async function readThroughClaude<T>(
+  { workspaceId, signal }: ClaudeLinearScope,
   unused: T,
   read: (
     call: ClaudeLinearCall,
@@ -81,25 +114,45 @@ export async function readThroughClaude<T>(
     write: ClaudeLinearWrite
   ) => Promise<T>
 ): Promise<T> {
-  const workspace = await claudeLinearWorkspace()
-  if (!workspace) {
+  const connected = claudeLinearAccess()
+  const live = signal ? AbortSignal.any([signal, connected]) : connected
+  const saved = (await linearConnectionChoice()) === 'claude' ? await savedClaudeLinear() : null
+  if (!saved || (workspaceId && workspaceId !== 'all' && workspaceId !== saved.workspace.id)) {
     return unused
   }
+  const { workspace, userId } = saved
   const { withClaudeLinear } = await import('./claude-linear-session')
-  return withClaudeLinear((call, viewer, write) => {
-    if (viewer.workspace.id !== workspace.id) {
-      throw claudeLinearError('linear.claudeOtherWorkspace')
+  let writeSent = false
+  const reading = withClaudeLinear(
+    async (call, viewer, write) => {
+      if (viewer.workspace.id !== workspace.id) {
+        throw claudeLinearError('linear.claudeOtherWorkspace')
+      }
+      if (userId && viewer.id !== userId) {
+        throw claudeLinearError('linear.claudeOtherUser')
+      }
+      return read(call, { ...workspace, readOnly: viewer.workspace.readOnly }, viewer.id, write)
+    },
+    live,
+    () => (writeSent = true)
+  )
+  return waitForPromiseWithSignal(reading, live).catch((error: unknown) => {
+    // Linear may already have the change, so only its own outcome may be reported.
+    if (writeSent) {
+      return reading
     }
-    return read(call, { ...workspace, readOnly: viewer.workspace.readOnly }, viewer.id, write)
+    throw error
   })
 }
 
 export function listClaudeLinearIssues(
+  scope: ClaudeLinearScope,
   filter: LinearListFilter,
   limit: number,
   attributes?: ClaudeLinearIssueAttributes
 ): Promise<LinearCollectionResult<LinearIssue>> {
   return readThroughClaude<LinearCollectionResult<LinearIssue>>(
+    scope,
     { items: [] },
     async (call, workspace, userId) => {
       const view =
@@ -147,14 +200,11 @@ export function readClaudeLinearIssuePages(
 }
 
 export function getClaudeLinearIssue(
-  id: string,
-  workspaceId?: string | null
+  scope: ClaudeLinearScope,
+  id: string
 ): Promise<LinearIssue | null> {
-  return readThroughClaude<LinearIssue | null>(null, async (call, workspace) =>
-    // An issue key such as ENG-1 can exist in this workspace too.
-    workspaceId && workspaceId !== 'all' && workspaceId !== workspace.id
-      ? null
-      : readClaudeLinearIssue(call, workspace, id)
+  return readThroughClaude<LinearIssue | null>(scope, null, (call, workspace) =>
+    readClaudeLinearIssue(call, workspace, id)
   )
 }
 
@@ -182,9 +232,13 @@ export async function readClaudeLinearIssue(
   return items[0] ?? null
 }
 
-export function searchClaudeLinearIssues(query: string, limit: number): Promise<LinearIssue[]> {
+export function searchClaudeLinearIssues(
+  scope: ClaudeLinearScope,
+  query: string,
+  limit: number
+): Promise<LinearIssue[]> {
   const term = query.trim().slice(0, 200)
-  return readThroughClaude<LinearIssue[]>([], async (call, workspace) =>
+  return readThroughClaude<LinearIssue[]>(scope, [], async (call, workspace) =>
     term
       ? parseClaudeLinearPage(
           await call('SearchEntities', {
@@ -199,26 +253,40 @@ export function searchClaudeLinearIssues(query: string, limit: number): Promise<
   )
 }
 
-export function getClaudeLinearComments(issueId: string): Promise<LinearComment[]> {
-  return readThroughClaude<LinearComment[]>([], (call) => readClaudeLinearComments(call, issueId))
+export function getClaudeLinearComments(
+  scope: ClaudeLinearScope,
+  issueId: string
+): Promise<LinearComment[]> {
+  return readThroughClaude<LinearComment[]>(scope, [], (call) =>
+    readClaudeLinearComments(call, issueId)
+  )
 }
 
-// ponytail: the first 100 comments; page with `skip` if longer threads matter.
 export async function readClaudeLinearComments(
   call: ClaudeLinearCall,
   issueId: string
 ): Promise<LinearComment[]> {
-  return parseClaudeLinearComments(
-    await call('RetrieveEntities', {
-      entities: [{ type: 'Issue', id: issueId }],
-      selectByType: {
-        Issue: {
-          comments: {
-            limit: 100,
-            select: { body: true, createdAt: true, author: true, authorName: true }
+  const { items } = await readClaudeLinearPages(
+    async (tool, { skip, limit }) => {
+      const reply = await call(tool, {
+        entities: [{ type: 'Issue', id: issueId }],
+        selectByType: {
+          Issue: {
+            comments: {
+              offset: skip,
+              limit,
+              select: { body: true, createdAt: true, author: true, authorName: true }
+            }
           }
         }
-      }
-    })
+      })
+      return records(asPlainRecord(reply)?.entities)[0]?.comments
+    },
+    'RetrieveEntities',
+    {},
+    'items',
+    (comment) => [comment, ...records(comment.replies)].flatMap(parseClaudeLinearComment),
+    LINEAR_COMMENTS_CAP
   )
+  return items.sort((a, b) => a.createdAt.localeCompare(b.createdAt))
 }

@@ -1,6 +1,18 @@
+import { setImmediate } from 'node:timers/promises'
 import { afterAll, beforeEach, expect, it, vi } from 'vitest'
+import { acquire, release } from '../requests/linear-request-concurrency'
 import { records } from './claude-linear-output'
-import { closeClaudeLinearSession, writeReply } from './claude-linear-session'
+import {
+  closeClaudeLinearSession,
+  renewClaudeLinearSession,
+  writeReply
+} from './claude-linear-session'
+import {
+  clearClaudeLinearChoice,
+  saveClaudeLinearChoice,
+  savedClaudeLinear,
+  withdrawClaudeLinearAccess
+} from './claude-linear-source'
 import {
   addClaudeLinearComment,
   createClaudeLinearIssue,
@@ -23,7 +35,18 @@ const linear = vi.hoisted(
     sent: [string, unknown][]
     next: 'answer' | 'refuse' | 'dropAfter' | 'dropBefore'
     ask: unknown
-  } => ({ issue: {}, comments: [], created: [], sent: [], next: 'answer', ask: undefined })
+    userId: string
+    beforeAnswer: (tool: string) => Promise<void> | void
+  } => ({
+    issue: {},
+    comments: [],
+    created: [],
+    sent: [],
+    next: 'answer',
+    ask: undefined,
+    userId: '',
+    beforeAnswer: () => undefined
+  })
 )
 
 vi.mock('../../credentials/orca-user-directory', async () => {
@@ -41,11 +64,10 @@ vi.mock('../../credentials/orca-user-directory', async () => {
       email: null
     })
   )
+  writeFileSync(join(dir, 'linear-connection.json'), JSON.stringify({ choice: 'claude' }))
   return { orcaUserDir: () => dir, ensureOrcaUserDir: async () => undefined }
 })
-vi.mock('../accounts/linear-account-client', () => ({
-  getStatus: async () => ({ connected: false, viewer: null })
-}))
+vi.mock('../accounts/linear-account-client', () => ({}))
 vi.mock('./claude-linear-invocation', () => ({
   claudeLinearInvocation: async () => ({ command: 'claude', prefixArgs: [], env: {} })
 }))
@@ -68,10 +90,15 @@ vi.mock('../../claude/claude-stream-json-connection', () => ({
         callTool: async (name: string, args: Args) => {
           const tool = name.split('__').pop() ?? ''
           if (!WRITES.includes(tool)) {
+            await linear.beforeAnswer(tool)
             return { structuredContent: read(tool, args) }
           }
           linear.sent.push([tool, args])
           const { next } = linear
+          await linear.beforeAnswer(tool)
+          if (connection.closed) {
+            throw new Error('Claude Code exited')
+          }
           if (next === 'refuse') {
             return {
               isError: true,
@@ -96,7 +123,11 @@ const READS = ['GetCurrentUser', 'ListIssues', 'RetrieveEntities', 'SearchEntiti
 function read(tool: string, args: Args): Args {
   if (tool === 'GetCurrentUser') {
     return {
-      user: { id: USER, displayName: 'sam', organization: { id: 'org-1', name: 'Example' } }
+      user: {
+        id: linear.userId,
+        displayName: 'sam',
+        organization: { id: 'org-1', name: 'Example' }
+      }
     }
   }
   if (tool === 'ListIssues') {
@@ -153,7 +184,9 @@ beforeEach(() => {
     comments: [{ id: uuid(9), body: 'Done', createdAt: AT }],
     created: [],
     sent: [],
-    next: 'answer'
+    next: 'answer',
+    userId: USER,
+    beforeAnswer: () => undefined
   })
 })
 afterAll(closeClaudeLinearSession)
@@ -206,6 +239,108 @@ it('says a write may have gone through when that cannot be settled', async () =>
     expect(await unsettled).toEqual({ ok: false, error: UNCONFIRMED })
   }
   expect(linear.sent).toHaveLength(4)
+})
+
+const writeEach = [
+  () => updateClaudeLinearIssue(ISSUE, { stateId: DONE }),
+  () => addClaudeLinearComment(ISSUE, 'Done'),
+  () => createClaudeLinearIssue({ teamId: TEAM, title: 'Buy a can' })
+]
+
+it('reports what became of a write that was already sent when Claude is disconnected', async () => {
+  linear.beforeAnswer = async (tool) => {
+    if (WRITES.includes(tool)) {
+      await withdrawClaudeLinearAccess()
+      await setImmediate()
+    }
+  }
+  for (const write of writeEach) {
+    expect(await write()).toMatchObject({ ok: true })
+  }
+  linear.next = 'dropAfter'
+  for (const write of writeEach) {
+    expect(await write()).toEqual({ ok: false, error: UNCONFIRMED })
+  }
+  expect(linear.sent).toHaveLength(6)
+})
+
+it('sends nothing when Claude is disconnected or signed in as someone else before the write', async () => {
+  for (const interrupt of [
+    withdrawClaudeLinearAccess,
+    () => {
+      linear.userId = uuid(70)
+      renewClaudeLinearSession()
+    }
+  ]) {
+    for (const write of writeEach) {
+      linear.userId = USER
+      closeClaudeLinearSession()
+      linear.beforeAnswer = async (tool) => {
+        if (tool !== 'GetCurrentUser') {
+          linear.beforeAnswer = () => undefined
+          await interrupt()
+        }
+      }
+      expect(await write()).toMatchObject({ ok: false })
+    }
+  }
+  expect(linear.sent).toEqual([])
+})
+
+it('sends nothing when Claude is disconnected while a new process opens for the write', async () => {
+  for (const write of writeEach) {
+    linear.beforeAnswer = (tool) => {
+      if (tool === 'GetCurrentUser') {
+        return
+      }
+      renewClaudeLinearSession()
+      linear.beforeAnswer = async (next) => {
+        expect(next).toBe('GetCurrentUser')
+        linear.beforeAnswer = () => undefined
+        await withdrawClaudeLinearAccess()
+      }
+    }
+    expect(await write()).toEqual({ ok: false, error: 'Not connected to Linear' })
+  }
+  await setImmediate()
+  expect(linear.sent).toEqual([])
+})
+
+it('finds a change that arrived while a disconnect has only cleared what is saved', async () => {
+  const saved = await savedClaudeLinear()
+  linear.next = 'dropAfter'
+  let reads = 0
+  linear.beforeAnswer = async (tool) => {
+    // The issue before the change, then the issue after it; its team's states are still to come.
+    if (tool === 'RetrieveEntities' && ++reads === 2) {
+      await clearClaudeLinearChoice()
+    }
+  }
+  const updated = await updateClaudeLinearIssue(ISSUE, { stateId: DONE })
+  if (saved) {
+    await saveClaudeLinearChoice(saved)
+  }
+  expect(updated).toEqual({ ok: true })
+})
+
+it('drops a write that still waits for its turn when Claude is disconnected', async () => {
+  for (const write of writeEach) {
+    let turns: Promise<void>[] = []
+    linear.beforeAnswer = (tool) => {
+      if (tool !== 'GetCurrentUser' && turns.length === 0) {
+        // Three free turns now, and the one this read gives back.
+        turns = Array.from({ length: 4 }, () => acquire())
+      }
+    }
+    const written = write()
+    await vi.waitFor(() => expect(turns).toHaveLength(4))
+    await Promise.all(turns)
+    await setImmediate()
+    await withdrawClaudeLinearAccess()
+    turns.forEach(release)
+    expect(await written).toEqual({ ok: false, error: 'Not connected to Linear' })
+  }
+  expect(linear.sent).toEqual([])
 })
 
 it('passes on what Linear refused and sends nothing for an invalid value or another workspace', async () => {

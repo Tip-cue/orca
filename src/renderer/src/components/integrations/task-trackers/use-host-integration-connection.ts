@@ -47,7 +47,7 @@ export type HostIntegrationConnection<Status, ConnectArg, ConnectResult, TestArg
   /** A change the host answers with its whole new status. */
   change: (
     send: (target: RuntimeClientTarget, pin?: IntegrationHostWritePin) => Promise<Status>
-  ) => Promise<void>
+  ) => Promise<Status>
 }
 
 type PinnedCall<Arg, Result> = (
@@ -141,6 +141,8 @@ export function useHostIntegrationConnection<
   // the latest is shown; `visit` drops every answer for a host the card has left.
   const issued = useRef(0)
   const visit = useRef(0)
+  // A change may be answered before a connect or test that began earlier and saw older access.
+  const changes = useRef(0)
   const left = useRef(new AbortController())
   // Reads and changes of this visit still out; a read never starts beside either.
   const [out, setOut] = useState(0)
@@ -174,6 +176,10 @@ export function useHostIntegrationConnection<
     options?: { shouldReread?: (answer: T) => boolean; supersedesReads?: boolean }
   ): Promise<T> => {
     const startedVisit = visit.current
+    if (options?.supersedesReads) {
+      changes.current += 1
+    }
+    const startedChange = changes.current
     track(1)
     const settled = (): boolean => {
       const current = startedVisit === visit.current
@@ -187,7 +193,7 @@ export function useHostIntegrationConnection<
         if (!settled()) {
           return answer
         }
-        if (options?.shouldReread?.(answer)) {
+        if (startedChange !== changes.current || options?.shouldReread?.(answer)) {
           await readStatus(true)
           return answer
         }
@@ -316,7 +322,7 @@ export function useHostIntegrationConnection<
       if (typeof admission === 'string') {
         throw new Error(admission)
       }
-      await applyChange(send(target, admission.pin), (status) => status, { supersedesReads: true })
+      return applyChange(send(target, admission.pin), (status) => status, { supersedesReads: true })
     },
     disconnect: async (arg) => {
       const admission = admit()

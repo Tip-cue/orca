@@ -21,6 +21,9 @@ export type LinearWorkspace = LinearViewer & {
 
 export type LinearConnectArgs = { apiKey: string } | { viaClaude: true }
 
+/** `connection` tells a key from Claude when both reach the same workspace. */
+export type LinearDisconnectArgs = { workspaceId: string; connection?: LinearConnectionChoice }
+
 export type LinearWorkspaceSelection = (string & {}) | 'all'
 export type LinearConcreteWorkspaceId = string
 

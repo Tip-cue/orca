@@ -13,6 +13,7 @@ import type {
   LinearCollectionResult,
   LinearConnectArgs,
   LinearConnectionStatus,
+  LinearDisconnectArgs,
   LinearLabel,
   LinearMember,
   LinearTeam,
@@ -32,7 +33,7 @@ export type LinearApi = {
     args: LinearConnectArgs
   ) => Promise<{ ok: true; viewer: LinearViewer } | { ok: false; error: string }>
   chooseConnection: (args: { choice: LinearConnectionChoice }) => Promise<LinearConnectionStatus>
-  disconnect: (args?: { workspaceId?: string }) => Promise<void>
+  disconnect: (args?: LinearDisconnectArgs) => Promise<void>
   selectWorkspace: (args: {
     workspaceId: LinearWorkspaceSelection
   }) => Promise<LinearConnectionStatus>

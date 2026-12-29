@@ -24,8 +24,11 @@ export class RuntimeLinearConnectionCommands {
     return chooseConnection(choice)
   }
 
-  async linearDisconnect(workspaceId?: string): Promise<{ ok: true }> {
-    await disconnectLinear(workspaceId)
+  async linearDisconnect(
+    workspaceId?: string,
+    connection?: LinearConnectionChoice
+  ): Promise<{ ok: true }> {
+    await disconnectLinear(workspaceId, connection)
     return { ok: true }
   }
 

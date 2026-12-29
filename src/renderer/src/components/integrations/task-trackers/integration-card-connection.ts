@@ -1,7 +1,10 @@
 import type { LinearConnectResult } from '../../../../../shared/rpc-contract/linear/linear-rpc-results'
 import type { LinearConnectionChoice } from '#shared/linear/connection-choice'
 import type { LinearApiKeyDialogHost } from './linear-api-key-dialog'
-import type { LinearConnectionStatus } from '../../../../../shared/linear/workspace-types'
+import type {
+  LinearConnectionStatus,
+  LinearDisconnectArgs
+} from '../../../../../shared/linear/workspace-types'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { linearWorkspacesWith } from '@/store/slices/linear/linear-cache'
 import type { SettingsHostScope } from '@/runtime/hosts/selection/settings-host-scope'
@@ -61,12 +64,12 @@ export type IntegrationCardConnection<
 export type LinearCardConnection = IntegrationCardConnection<
   LinearConnectionStatus,
   string,
-  string,
+  LinearDisconnectArgs,
   LinearApiKeyDialogHost
 > & {
   /** False while the status is a stand-in, so nothing is said about what the host supports. */
   statusKnown: boolean
-  choose: (choice: LinearConnectionChoice) => Promise<void>
+  choose: (choice: LinearConnectionChoice) => Promise<LinearConnectionStatus>
   connectViaClaude: () => Promise<{ ok: boolean; error?: string }>
 }
 
@@ -91,6 +94,7 @@ export function linearStatusWithAccess(
     viewer,
     workspaces: linearWorkspacesWith(previous.workspaces, workspace),
     selectedWorkspaceId: workspace.id,
-    activeWorkspaceId: workspace.id
+    activeWorkspaceId: workspace.id,
+    ...(workspace.viaClaude ? { connectionChoice: 'claude' } : {})
   }
 }

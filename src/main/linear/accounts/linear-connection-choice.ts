@@ -13,7 +13,7 @@ import { getClients, type LinearClientForWorkspace } from './linear-account-clie
 
 const choicePath = (): string => join(orcaUserDir(), 'linear-connection.json')
 
-/** What the user picked in Settings; null when they never picked, so a key or sign-in wins over Claude. */
+/** What the user picked in Settings; null when they never picked, which works as `apiKey`. */
 export async function savedLinearConnectionChoice(): Promise<LinearConnectionChoice | null> {
   let text: string
   try {
@@ -44,10 +44,12 @@ export function asLinearAgent<T>(run: () => T): T {
   return agentCall.run(true, run)
 }
 
-/** The choice that applies to this call. */
+export const isLinearAgentCall = (): boolean => agentCall.getStore() === true
+
+/** The choice for this caller: an agent never uses Claude's connection. */
 export async function linearConnectionChoice(): Promise<LinearConnectionChoice | null> {
   const choice = await savedLinearConnectionChoice()
-  return choice === 'claude' && agentCall.getStore() ? null : choice
+  return choice === 'claude' && isLinearAgentCall() ? null : choice
 }
 
 /** `getClients` for what Tasks shares with Claude: none when the user picked Claude over the key. */

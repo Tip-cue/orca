@@ -10,7 +10,7 @@ import {
   testConnection
 } from '../../linear/claude-mcp/linear-connection'
 import { connect } from '../../linear/accounts/linear-account-client'
-import type { LinearConnectArgs } from '#shared/linear/workspace-types'
+import type { LinearConnectArgs, LinearDisconnectArgs } from '#shared/linear/workspace-types'
 import { _resetPreflightCache } from '../../preflight/agent-detection'
 import { normalizeWorkspaceId, normalizeWorkspaceSelection } from './ipc-args'
 import { registerLinearIssueHandlers } from './issue-handlers'
@@ -20,13 +20,14 @@ import { registerLinearTeamHandlers } from './team-handlers'
 
 export function registerLinearHandlers(ipc: IpcHandleRegistrar): void {
   ipc.handle('linear:connect', async (_event, args: LinearConnectArgs) => {
-    if (args && 'viaClaude' in args) {
+    const { viaClaude, apiKey } = { viaClaude: undefined, apiKey: undefined, ...args }
+    if (viaClaude === true) {
       return connectViaClaude()
     }
-    if (typeof args?.apiKey !== 'string' || !args.apiKey.trim()) {
+    if (typeof apiKey !== 'string' || !apiKey.trim()) {
       return { ok: false, error: 'Invalid API key' }
     }
-    const result = (await refuseKeyUnderClaude()) ?? (await connect(args.apiKey.trim()))
+    const result = (await refuseKeyUnderClaude()) ?? (await connect(apiKey.trim()))
     if (result.ok) {
       _resetPreflightCache()
     }
@@ -42,8 +43,12 @@ export function registerLinearHandlers(ipc: IpcHandleRegistrar): void {
     return status
   })
 
-  ipc.handle('linear:disconnect', async (_event, args?: { workspaceId?: string }) => {
-    await disconnect(normalizeWorkspaceId(args?.workspaceId))
+  ipc.handle('linear:disconnect', async (_event, args?: LinearDisconnectArgs) => {
+    const connection = args?.connection
+    if (connection !== undefined && !isLinearConnectionChoice(connection)) {
+      throw new Error('Invalid Linear connection')
+    }
+    await disconnect(normalizeWorkspaceId(args?.workspaceId), connection)
     _resetPreflightCache()
   })
 

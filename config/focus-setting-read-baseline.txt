@@ -216,7 +216,7 @@
 11 src/renderer/src/runtime/jira/runtime-jira-client.ts
 2 src/renderer/src/runtime/jira/runtime-jira-summary-client.ts
 4 src/renderer/src/runtime/jira/runtime-jira-user-fields-client.ts
-8 src/renderer/src/runtime/linear/runtime-linear-client.ts
+7 src/renderer/src/runtime/linear/runtime-linear-client.ts
 6 src/renderer/src/runtime/linear/runtime-linear-issue-client.ts
 12 src/renderer/src/runtime/linear/runtime-linear-project-client.ts
 1 src/renderer/src/runtime/web-session-tabs-sync/actions/web-runtime-session-tab-lifecycle.ts

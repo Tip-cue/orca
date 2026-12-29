@@ -27,7 +27,12 @@ import {
   timestamp
 } from './claude-linear-output'
 import { readClaudeLinearPages, retrieveClaudeLinearEntities } from './claude-linear-pages'
-import { readClaudeLinearIssuePages, readThroughClaude } from './claude-linear-source'
+import {
+  readClaudeLinearIssuePages,
+  readThroughClaude,
+  type ClaudeLinearScope
+} from './claude-linear-source'
+import type { ClaudeLinearCall } from './claude-linear-session'
 
 type Row = Record<string, unknown>
 
@@ -199,10 +204,12 @@ export function parseClaudeLinearView(
 }
 
 export function listClaudeLinearProjects(
+  scope: ClaudeLinearScope,
   query: string | undefined,
   limit: number
 ): Promise<LinearCollectionResult<LinearProjectSummary>> {
   return readThroughClaude<LinearCollectionResult<LinearProjectSummary>>(
+    scope,
     { items: [] },
     async (call, workspace) => {
       const parseRow = (row: Row): LinearProjectSummary[] =>
@@ -228,8 +235,11 @@ export function listClaudeLinearProjects(
   )
 }
 
-export function getClaudeLinearProject(id: string): Promise<LinearProjectDetail | null> {
-  return readThroughClaude<LinearProjectDetail | null>(null, async (call, workspace) => {
+export function getClaudeLinearProject(
+  scope: ClaudeLinearScope,
+  id: string
+): Promise<LinearProjectDetail | null> {
+  return readThroughClaude<LinearProjectDetail | null>(scope, null, async (call, workspace) => {
     const rows = await retrieveClaudeLinearEntities(call, 'Project', [id], PROJECT_DETAIL_FIELDS)
     return rows.flatMap((row) => parseClaudeLinearProject(row, workspace))[0] ?? null
   })
@@ -237,19 +247,24 @@ export function getClaudeLinearProject(id: string): Promise<LinearProjectDetail 
 
 /** Linear runs a saved view itself, so the view's own filter never has to be interpreted here. */
 export function listClaudeLinearViewIssues(
+  scope: ClaudeLinearScope,
   view: { type: 'Project'; projectId: string } | { type: 'CustomView'; id: string },
   limit: number
 ): Promise<LinearCollectionResult<LinearIssue>> {
-  return readThroughClaude<LinearCollectionResult<LinearIssue>>({ items: [] }, (call, workspace) =>
-    readClaudeLinearIssuePages(call, workspace, view, limit)
+  return readThroughClaude<LinearCollectionResult<LinearIssue>>(
+    scope,
+    { items: [] },
+    (call, workspace) => readClaudeLinearIssuePages(call, workspace, view, limit)
   )
 }
 
 export function listClaudeLinearViewProjects(
+  scope: ClaudeLinearScope,
   id: string,
   limit: number
 ): Promise<LinearCollectionResult<LinearProjectSummary>> {
   return readThroughClaude<LinearCollectionResult<LinearProjectSummary>>(
+    scope,
     { items: [] },
     (call, workspace) =>
       readClaudeLinearPages<LinearProjectSummary>(
@@ -264,10 +279,12 @@ export function listClaudeLinearViewProjects(
 }
 
 export function listClaudeLinearViews(
+  scope: ClaudeLinearScope,
   model: LinearCustomViewModel,
   limit: number
 ): Promise<LinearCollectionResult<LinearCustomViewSummary>> {
   return readThroughClaude<LinearCollectionResult<LinearCustomViewSummary>>(
+    scope,
     { items: [] },
     async (call, workspace) => {
       // The server cannot order views, so all are read to find the latest.
@@ -287,18 +304,19 @@ export function listClaudeLinearViews(
 }
 
 export function getClaudeLinearView(
+  scope: ClaudeLinearScope,
   id: string,
   model: LinearCustomViewModel
 ): Promise<LinearCustomViewSummary | null> {
-  return readThroughClaude<LinearCustomViewSummary | null>(null, async (call, workspace) => {
+  return readThroughClaude<LinearCustomViewSummary | null>(scope, null, async (call, workspace) => {
     const rows = await retrieveClaudeLinearEntities(call, 'CustomView', [id], VIEW_FIELDS)
     const [view] = rows.flatMap((row) => parseClaudeLinearView(row, workspace))
     return view?.model === model ? view : null
   })
 }
 
-export function listClaudeLinearTeams(): Promise<LinearTeam[]> {
-  return readThroughClaude<LinearTeam[]>([], async (call, workspace) => {
+export function listClaudeLinearTeams(scope: ClaudeLinearScope): Promise<LinearTeam[]> {
+  return readThroughClaude<LinearTeam[]>(scope, [], async (call, workspace) => {
     const { items } = await readClaudeLinearPages(
       call,
       'ListTeams',
@@ -329,25 +347,38 @@ export function listClaudeLinearTeams(): Promise<LinearTeam[]> {
   })
 }
 
-export function getClaudeLinearTeamStates(teamId: string): Promise<LinearWorkflowState[]> {
-  return readThroughClaude<LinearWorkflowState[]>([], async (call) => {
-    const teams = await retrieveClaudeLinearEntities(call, 'Team', [teamId], {
-      issueStates: { select: { name: true, stateType: true, position: true } }
-    })
-    return teams
-      .flatMap((team) => nestedRecords(team.issueStates))
-      .flatMap((row) =>
-        named(row).map((state) => {
-          const type = text(row.stateType) ?? 'backlog'
-          return { ...state, type, color: stateColor(type), position: ratio(row.position) ?? 0 }
-        })
-      )
-      .sort((a, b) => a.position - b.position)
-  })
+export function getClaudeLinearTeamStates(
+  scope: ClaudeLinearScope,
+  teamId: string
+): Promise<LinearWorkflowState[]> {
+  return readThroughClaude<LinearWorkflowState[]>(scope, [], (call) =>
+    readClaudeLinearTeamStates(call, teamId)
+  )
 }
 
-export function getClaudeLinearTeamLabels(teamId: string): Promise<LinearLabel[]> {
-  return readThroughClaude<LinearLabel[]>([], async (call) => {
+export async function readClaudeLinearTeamStates(
+  call: ClaudeLinearCall,
+  teamId: string
+): Promise<LinearWorkflowState[]> {
+  const teams = await retrieveClaudeLinearEntities(call, 'Team', [teamId], {
+    issueStates: { select: { name: true, stateType: true, position: true } }
+  })
+  return teams
+    .flatMap((team) => nestedRecords(team.issueStates))
+    .flatMap((row) =>
+      named(row).map((state) => {
+        const type = text(row.stateType) ?? 'backlog'
+        return { ...state, type, color: stateColor(type), position: ratio(row.position) ?? 0 }
+      })
+    )
+    .sort((a, b) => a.position - b.position)
+}
+
+export function getClaudeLinearTeamLabels(
+  scope: ClaudeLinearScope,
+  teamId: string
+): Promise<LinearLabel[]> {
+  return readThroughClaude<LinearLabel[]>(scope, [], async (call) => {
     const { items } = await readClaudeLinearPages(
       call,
       'ListIssueLabels',
@@ -359,8 +390,11 @@ export function getClaudeLinearTeamLabels(teamId: string): Promise<LinearLabel[]
   })
 }
 
-export function getClaudeLinearTeamMembers(teamId: string): Promise<LinearMember[]> {
-  return readThroughClaude<LinearMember[]>([], async (call) => {
+export function getClaudeLinearTeamMembers(
+  scope: ClaudeLinearScope,
+  teamId: string
+): Promise<LinearMember[]> {
+  return readThroughClaude<LinearMember[]>(scope, [], async (call) => {
     const { items } = await readClaudeLinearPages(
       call,
       'ListTeamMembers',
